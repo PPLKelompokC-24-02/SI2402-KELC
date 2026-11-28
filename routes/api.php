@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ActionPlanTemplateController;
 use App\Http\Controllers\Admin\ActionPlanTemplateController as AdminActionPlanTemplateController;
+use App\Http\Controllers\Admin\AssessmentQuestionController;
 use App\Http\Controllers\Admin\MasterDataController;
 use App\Http\Controllers\Admin\ProfessionController as AdminProfessionController;
 use App\Http\Controllers\Admin\UserRoleController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProfessionController;
 use App\Http\Controllers\Web\FavoriteProfessionController;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
 
 Route::prefix('auth')->group(function () {
     Route::post('register', [AuthController::class, 'register'])->middleware('throttle:register');
@@ -34,6 +36,11 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::prefix('admin')->middleware('role:admin')->group(function () {
+        Route::prefix('assessment')->name('api.admin.assessment.')->middleware(EnsureFrontendRequestsAreStateful::class)->group(function () {
+            Route::apiResource('questions', AssessmentQuestionController::class)->whereNumber('question');
+            Route::get('categories', [AssessmentQuestionController::class, 'categories'])->name('categories');
+        });
+
         Route::apiResource('professions', AdminProfessionController::class)->whereNumber('profession');
         Route::apiResource('action-templates', AdminActionPlanTemplateController::class)->parameters(['action-templates' => 'action_template'])->whereNumber('action_template');
         Route::get('career-categories', [MasterDataController::class, 'categories']);
