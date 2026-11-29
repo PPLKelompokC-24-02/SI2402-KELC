@@ -9,6 +9,7 @@ use App\Http\Controllers\Web\AuthenticationController;
 use App\Http\Controllers\Web\CareerActionPlanController;
 use App\Http\Controllers\Web\CareerEventController;
 use App\Http\Controllers\Web\CareerExplorationController;
+use App\Http\Controllers\Web\CareerProgressController;
 use App\Http\Controllers\Web\CvBuilderController;
 use App\Http\Controllers\Web\FavoriteProfessionController;
 use App\Http\Controllers\Web\HomeController;
@@ -63,6 +64,11 @@ Route::middleware(['auth:web', 'role:mahasiswa'])->group(function () {
         Route::get('/', [CareerEventController::class, 'index'])->name('index');
         Route::get('{event}/poster', [CareerEventController::class, 'poster'])->whereNumber('event')->name('poster');
         Route::get('{event}', [CareerEventController::class, 'show'])->whereNumber('event')->name('show');
+    });
+
+    Route::prefix('progress-tracking')->name('progress.')->group(function () {
+        Route::get('/', [CareerProgressController::class, 'index'])->name('index');
+        Route::post('items/{item}/toggle', [CareerProgressController::class, 'toggle'])->whereNumber('item')->name('toggle');
     });
 });
 
