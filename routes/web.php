@@ -8,6 +8,7 @@ use App\Http\Controllers\Web\Admin\CourseController as AdminCourseController;
 use App\Http\Controllers\Web\Admin\ProfessionController;
 use App\Http\Controllers\Web\AuthenticationController;
 use App\Http\Controllers\Web\CareerActionPlanController;
+use App\Http\Controllers\Web\CareerAssessmentController;
 use App\Http\Controllers\Web\CareerEventController;
 use App\Http\Controllers\Web\CareerExplorationController;
 use App\Http\Controllers\Web\CvBuilderController;
@@ -29,6 +30,15 @@ Route::post('/logout', [AuthenticationController::class, 'logout'])->middleware(
 Route::get('/home', HomeController::class)->middleware(['auth:web', 'role:mahasiswa,admin,assessor'])->name('home');
 
 Route::middleware(['auth:web', 'role:mahasiswa'])->group(function () {
+    Route::prefix('assessment')->name('assessment.')->group(function () {
+        Route::get('/', [CareerAssessmentController::class, 'index'])->name('index');
+        Route::post('start', [CareerAssessmentController::class, 'start'])->name('start');
+        Route::get('fill', [CareerAssessmentController::class, 'fill'])->name('fill');
+        Route::get('drafts/{draft}', [CareerAssessmentController::class, 'showDraft'])->whereNumber('draft')->name('drafts.show');
+        Route::put('drafts/{draft}/answers', [CareerAssessmentController::class, 'upsertAnswer'])->whereNumber('draft')->name('drafts.answers.upsert');
+        Route::post('drafts/{draft}/save', [CareerAssessmentController::class, 'saveDraft'])->whereNumber('draft')->name('drafts.save');
+    });
+
     Route::name('careers.')->group(function () {
         Route::get('career-exploration', [CareerExplorationController::class, 'index'])->name('index');
         Route::get('professions', [CareerExplorationController::class, 'professions'])->name('professions.index');
