@@ -174,7 +174,32 @@
                 @break
             @case('courses')
                 <div class="career-section-heading"><h2 id="detail-section-title">Mata Kuliah yang Relevan</h2><p>Informasi mata kuliah yang mendukung pengembangan kompetensi profesi {{ $profession->name }}.</p></div>
-                <x-careers.empty title="Data belum tersedia" description="Informasi mata kuliah yang relevan akan ditambahkan ketika data tersedia." icon="book" />
+                @if ($profession->courses->isNotEmpty())
+                    <div class="courses-grid">
+                        @foreach ($profession->courses as $course)
+                            <article class="student-course-card">
+                                <div class="student-course-header">
+                                    <h3 class="student-course-title">{{ $course->name }}</h3>
+                                    <span class="student-course-code">{{ $course->code }}</span>
+                                </div>
+                                <div class="student-course-badges">
+                                    <span class="student-course-badge">{{ $course->sks }} SKS</span>
+                                    @if ($course->semester)
+                                        <span class="student-course-badge">Semester {{ $course->semester }}</span>
+                                    @endif
+                                    @if ($course->careerCategory)
+                                        <span class="student-course-badge student-course-badge--category">{{ $course->careerCategory->name }}</span>
+                                    @endif
+                                </div>
+                                <p class="student-course-desc">
+                                    {{ $course->description ?: 'Deskripsi mata kuliah belum dilengkapi.' }}
+                                </p>
+                            </article>
+                        @endforeach
+                    </div>
+                @else
+                    <x-careers.empty title="Data belum tersedia" description="Informasi mata kuliah yang relevan akan ditambahkan ketika data tersedia." icon="book" />
+                @endif
                 @break
             @case('tools')
                 <div class="career-section-heading"><h2 id="detail-section-title">Tools & Teknologi</h2><p>Kenali tools dan kegunaannya dalam pekerjaan {{ $profession->name }}.</p></div>

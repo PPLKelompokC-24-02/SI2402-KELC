@@ -314,6 +314,21 @@
 .toast-close:hover { color: #333; }
 @keyframes toastSlideIn { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
 
+/* US-02: Student Course Recommendations */
+.courses-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.student-course-card { padding: 20px 22px; border: 1px solid #dbe6ed; border-radius: 9px; background: white; box-shadow: 0 1px 4px rgb(21 50 67 / 3%); transition: border-color 150ms, box-shadow 150ms; display: flex; flex-direction: column; }
+.student-course-card:hover { border-color: #b8cddb; box-shadow: 0 4px 12px rgb(21 50 67 / 6%); }
+.student-course-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; }
+.student-course-code { display: inline-block; padding: 2px 8px; background: #edf3f8; color: var(--navy); font-size: 11px; font-weight: 700; border-radius: 4px; font-family: monospace; letter-spacing: 0.5px; }
+.student-course-title { margin: 0; font-size: 15px; font-weight: 600; color: var(--navy); line-height: 1.4; }
+.student-course-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.student-course-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 12px; font-size: 11px; font-weight: 500; background: #f1f5f9; color: #475569; }
+.student-course-badge--category { background: #eaf4f0; color: #246c62; }
+.student-course-desc { margin: 0; font-size: 12px; color: #496374; line-height: 1.7; flex: 1; }
+@media (max-width: 768px) {
+    .courses-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .career-card, .career-button, .category-card, .category-chip { transition: none; }
 }
