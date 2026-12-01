@@ -17,7 +17,7 @@ class HomeTest extends ApiTestCase
     #[DataProvider('roles')]
     public function test_every_role_logs_in_to_the_same_home_view(string $role): void
     {
-        $this->postJson('/login', ['email' => $role.'@careercompass.test', 'password' => config('career_compass.demo_password')])
+        $this->postJson('/login', ['email' => $role . '@careercompass.test', 'password' => config('career_compass.demo_password')])
             ->assertOk()->assertJsonPath('redirect', url('/home'));
         $response = $this->get('/home');
         $response->assertOk()->assertViewIs('home')->assertSee('Selamat Datang')->assertSee('Career Compass')
@@ -72,7 +72,8 @@ class HomeTest extends ApiTestCase
         $sections = Navigation::forRole($role);
         foreach ($sections as $section) {
             foreach ($section['items'] as $item) {
-                if (in_array($item['route'], ['home', 'logout', 'admin.professions.index', 'admin.courses.index', 'careers.index', 'admin.action-templates.index', 'action-plan.index', 'admin.events.index', 'cv.index', 'events.index'], true)) {
+
+                if (in_array($item['route'], ['home', 'logout', 'admin.professions.index', 'admin.courses.index', 'admin.questions.index', 'careers.index', 'admin.action-templates.index', 'action-plan.index', 'admin.events.index', 'cv.index', 'events.index'], true)) {
                     $this->assertNotNull($item['url']);
                 } else {
                     $this->assertNull($item['url']);
@@ -86,17 +87,21 @@ class HomeTest extends ApiTestCase
     public function test_frontend_route_can_be_connected_using_navigation_configuration(): void
     {
         $this->actingAs($this->user('admin'), 'web')->get('/home')
-            ->assertSee('href="'.url('/admin/professions').'"', false);
+            ->assertSee('href="' . url('/admin/professions') . '"', false);
         $this->get('/admin/professions')->assertOk()->assertSee('Tambah Profesi');
         $this->actingAs($this->user(), 'web')->get('/admin/professions')->assertForbidden();
     }
 
     public function test_navigation_does_not_enable_an_api_route_with_a_matching_name(): void
     {
-        config(['navigation.menus.mahasiswa' => [[
-            'title' => 'Pengembangan Karier',
-            'items' => [['label' => 'Career Exploration', 'icon' => 'compass', 'route' => 'professions.index']],
-        ]]]);
+        config([
+            'navigation.menus.mahasiswa' => [
+                [
+                    'title' => 'Pengembangan Karier',
+                    'items' => [['label' => 'Career Exploration', 'icon' => 'compass', 'route' => 'professions.index']],
+                ]
+            ]
+        ]);
         $this->assertNull(Navigation::forRole('mahasiswa')[0]['items'][0]['url']);
     }
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\Admin\ActionPlanTemplateController as AdminActionPlanTemplateController;
+use App\Http\Controllers\Web\Admin\AssessmentQuestionController;
 use App\Http\Controllers\Web\Admin\CareerEventController as AdminCareerEventController;
 use App\Http\Controllers\Web\Admin\CareerPathController;
 use App\Http\Controllers\Web\Admin\CourseController as AdminCourseController;
@@ -67,6 +68,10 @@ Route::middleware(['auth:web', 'role:mahasiswa'])->group(function () {
 });
 
 Route::prefix('admin')->name('admin.')->middleware(['auth:web', 'role:admin'])->group(function () {
+    Route::prefix('assessment')->group(function () {
+        Route::resource('questions', AssessmentQuestionController::class)->only(['index', 'create', 'show', 'edit'])->whereNumber('question');
+    });
+
     Route::get('professions/{profession}/illustration', [ProfessionController::class, 'illustration'])->whereNumber('profession')->name('professions.illustration');
     Route::get('professions/{profession}/tools/{key}/logo', [ProfessionController::class, 'toolLogo'])->whereNumber('profession')->whereUuid('key')->name('professions.tool-logo');
     Route::resource('professions', ProfessionController::class)->whereNumber('profession');

@@ -159,6 +159,55 @@ GET {{baseUrl}}/api/assessor/me
 Accept: application/json
 Authorization: Bearer {{assessorLogin.response.body.$.data.token}}
 
+### US-01: daftar kategori untuk mengambil ID kategori assessment
+# @name assessmentCategories
+GET {{baseUrl}}/api/admin/assessment/categories
+Accept: application/json
+Authorization: Bearer {{adminLogin.response.body.$.data.token}}
+
+### US-01: daftar soal dengan pencarian, filter, dan pagination
+GET {{baseUrl}}/api/admin/assessment/questions?keyword=CA-&assessment_category_id={{assessmentCategories.response.body.$.data[0].id}}&status=active&per_page=5&page=1
+Accept: application/json
+Authorization: Bearer {{adminLogin.response.body.$.data.token}}
+
+### US-01: buat soal (gunakan kode baru saat mengulang)
+# @name createAssessmentQuestion
+POST {{baseUrl}}/api/admin/assessment/questions
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminLogin.response.body.$.data.token}}
+
+{
+  "code": "POSTMAN-001",
+  "statement": "Saya tertarik mengeksplorasi peran baru dalam tim teknologi.",
+  "assessment_category_id": {{assessmentCategories.response.body.$.data[0].id}},
+  "options": [
+    {"value": 1, "label": "Tidak Setuju"},
+    {"value": 2, "label": "Cenderung Tidak Setuju"},
+    {"value": 3, "label": "Netral"},
+    {"value": 4, "label": "Setuju"},
+    {"value": 5, "label": "Sangat Setuju"}
+  ]
+}
+
+### US-01: detail soal dan pilihan jawaban
+GET {{baseUrl}}/api/admin/assessment/questions/{{createAssessmentQuestion.response.body.$.data.id}}
+Accept: application/json
+Authorization: Bearer {{adminLogin.response.body.$.data.token}}
+
+### US-01: nonaktifkan soal dan pertahankan pilihan jawaban
+DELETE {{baseUrl}}/api/admin/assessment/questions/{{createAssessmentQuestion.response.body.$.data.id}}
+Accept: application/json
+Authorization: Bearer {{adminLogin.response.body.$.data.token}}
+
+### US-01: aktifkan kembali dengan perubahan parsial
+PATCH {{baseUrl}}/api/admin/assessment/questions/{{createAssessmentQuestion.response.body.$.data.id}}
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminLogin.response.body.$.data.token}}
+
+{"is_active": true}
+
 ### Logout mahasiswa, token request dicabut
 POST {{baseUrl}}/api/auth/logout
 Accept: application/json

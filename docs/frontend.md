@@ -67,6 +67,14 @@ Konten detail mengambil deskripsi, prospek, industri, tanggung jawab, kompetensi
 
 Bagian **Mata Kuliah** menampilkan **Data belum tersedia**. **Jalur Karier** menampilkan rentang jenjang awal–akhir jika telah diisi Admin; tahapan jabatan dan durasi pengalaman belum tersedia dan tidak dibuat-buat. Fitur simpan/favorit pada low-fi tidak ditambahkan karena berada di user story terpisah. Data lama yang belum memiliki metadata tambahan tetap bisa dibaca dengan empty state yang jelas.
 
+## US-01 — Bank Soal Assessment Admin
+
+Menu **Bank Soal Assessment** membuka `/admin/assessment/questions`. Form tambah berada di `/admin/assessment/questions/create`, detail di `/admin/assessment/questions/{id}`, dan form edit di `/admin/assessment/questions/{id}/edit`.
+
+Halaman Blade memakai JavaScript native untuk memanggil `/api/admin/assessment/questions` dan `/api/admin/assessment/categories`. Sanctum menerima sesi login web dengan CSRF pada permintaan perubahan dari browser. Untuk domain atau port kustom, atur `APP_URL` atau sertakan host dan port frontend pada `SANCTUM_STATEFUL_DOMAINS`. Klien REST dapat memakai bearer token seperti biasa.
+
+Setelah migrasi, jalankan `php artisan db:seed --class=AssessmentQuestionBankSeeder` bila kategori dan soal awal belum tersedia. Daftar menampilkan data terbaru, memakai pagination API, dan mempertahankan soal nonaktif. `DELETE` menonaktifkan soal. `PATCH` dengan `{"is_active":true}` mengaktifkannya kembali.
+
 ## Pengujian
 
 ```powershell
