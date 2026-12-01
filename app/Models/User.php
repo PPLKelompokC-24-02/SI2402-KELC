@@ -31,6 +31,11 @@ class User extends Authenticatable
         return $this->hasMany(ActionPlan::class);
     }
 
+    public function assessmentDrafts(): HasMany
+    {
+        return $this->hasMany(AssessmentDraft::class);
+    }
+
     public function curriculumVitae(): HasOne
     {
         return $this->hasOne(CurriculumVitae::class);
