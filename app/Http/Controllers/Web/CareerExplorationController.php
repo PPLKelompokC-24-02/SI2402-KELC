@@ -75,6 +75,7 @@ class CareerExplorationController extends Controller
             'careerCategory',
             'competencies',
             'careerPathStages.competencies',
+            'courses' => fn ($query) => $query->where('courses.is_active', true)->orderBy('courses.code'),
         ])->findOrFail($profession);
         Gate::authorize('view', $profession);
         $user = $request->user('web');

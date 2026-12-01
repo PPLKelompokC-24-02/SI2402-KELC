@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\Admin\ActionPlanTemplateController as AdminActionPlanTemplateController;
 use App\Http\Controllers\Web\Admin\CareerEventController as AdminCareerEventController;
 use App\Http\Controllers\Web\Admin\CareerPathController;
+use App\Http\Controllers\Web\Admin\CourseController as AdminCourseController;
 use App\Http\Controllers\Web\Admin\ProfessionController;
 use App\Http\Controllers\Web\AuthenticationController;
 use App\Http\Controllers\Web\CareerActionPlanController;
@@ -74,6 +75,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', 'role:admin'])->
 
     Route::get('events/{event}/poster', [AdminCareerEventController::class, 'poster'])->whereNumber('event')->name('events.poster');
     Route::resource('events', AdminCareerEventController::class)->whereNumber('event');
+
+    Route::post('courses/{course}/toggle-status', [AdminCourseController::class, 'toggleStatus'])->name('courses.toggle-status')->whereNumber('course');
+    Route::resource('courses', AdminCourseController::class)->whereNumber('course');
 
     Route::get('professions/{profession}/career-paths', [CareerPathController::class, 'stages'])->whereNumber('profession')->name('professions.career-paths.index');
     Route::post('professions/{profession}/career-paths', [CareerPathController::class, 'store'])->whereNumber('profession')->name('professions.career-paths.store');

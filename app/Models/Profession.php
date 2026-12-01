@@ -50,4 +50,9 @@ class Profession extends Model
     {
         return $this->hasMany(CareerPathStage::class)->orderBy('sort_order');
     }
+
+    public function courses(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'course_profession')->withTimestamps();
+    }
 }
