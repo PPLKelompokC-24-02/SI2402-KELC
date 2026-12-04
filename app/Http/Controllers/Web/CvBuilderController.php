@@ -82,11 +82,13 @@ class CvBuilderController extends Controller
 
     protected function getOrCreateCv(User $user): CurriculumVitae
     {
-        if ($user->curriculumVitae) {
-            return $user->curriculumVitae;
+        $cv = CurriculumVitae::where('user_id', $user->id)->first();
+        if ($cv) {
+            return $cv;
         }
 
-        return $user->curriculumVitae()->create([
+        return CurriculumVitae::create([
+            'user_id' => $user->id,
             'full_name' => $user->name,
             'email' => $user->email,
             'phone' => $user->phone ?? '+62 812-3456-7890',

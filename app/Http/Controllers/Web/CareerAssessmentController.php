@@ -8,6 +8,7 @@ use App\Models\AssessmentAnswer;
 use App\Models\AssessmentDraft;
 use App\Models\AssessmentOption;
 use App\Models\AssessmentQuestion;
+use App\Models\StudentAcademicRecord;
 use App\Models\User;
 use App\Support\AppLayout;
 use Carbon\CarbonInterface;
@@ -43,6 +44,12 @@ class CareerAssessmentController extends Controller
 
         $progressPercent = $totalQuestions > 0 ? (int) round(($answeredCount / $totalQuestions) * 100) : 0;
 
+        $academicQuery = StudentAcademicRecord::query()->where('user_id', $user->id);
+        $academicCourseCount = (clone $academicQuery)->count();
+        $academicSemesterCount = (clone $academicQuery)->distinct('semester')->count('semester');
+        $academicTotalSks = (int) (clone $academicQuery)->sum('sks');
+        $academicLastUpdated = (clone $academicQuery)->max('updated_at');
+
         return view('assessment.index', [
             ...AppLayout::data($user),
             'draft' => $draft,
@@ -51,6 +58,12 @@ class CareerAssessmentController extends Controller
             'answeredCount' => $answeredCount,
             'progressPercent' => $progressPercent,
             'lastSavedLabel' => $this->formatLastSaved($draft?->last_saved_at),
+            'academicCourseCount' => $academicCourseCount,
+            'academicSemesterCount' => $academicSemesterCount,
+            'academicTotalSks' => $academicTotalSks,
+            'academicLastSavedLabel' => $academicLastUpdated
+                ? $this->formatLastSaved(\Illuminate\Support\Carbon::parse($academicLastUpdated))
+                : null,
         ]);
     }
 

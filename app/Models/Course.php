@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Course extends Model
 {
@@ -41,21 +42,18 @@ class Course extends Model
         return $this->belongsToMany(Profession::class, 'course_profession')->withTimestamps();
     }
 
+    public function academicRecords(): HasMany
+    {
+        return $this->hasMany(StudentAcademicRecord::class);
+    }
+
     /**
      * Memeriksa apakah mata kuliah telah direferensikan dalam data akademik mahasiswa (US-04).
-     *
-     * Catatan:
-     * Pada fase Sprint 2 ini (US-02), struktur tabel/relasi data akademik mahasiswa belum dibuat.
-     * Method ini mengembalikan false secara default agar tidak mengakses relasi atau tabel yang belum ada,
-     * serta memastikan mata kuliah baru/uji coba dapat dihapus oleh Admin jika diperlukan.
-     *
-     * Ketika US-04 diimplementasikan:
-     * Hubungkan method ini dengan relasi/tabel data akademik mahasiswa (misalnya: return $this->academicRecords()->exists();)
-     * sehingga mata kuliah yang sudah memiliki riwayat akademik otomatis terlindungi dari penghapusan fisik
+     * Mata kuliah yang sudah memiliki riwayat akademik otomatis terlindungi dari penghapusan fisik
      * dan hanya dapat dinonaktifkan.
      */
     public function isReferencedInAcademics(): bool
     {
-        return false;
+        return $this->academicRecords()->exists();
     }
 }
