@@ -125,6 +125,201 @@
     border-color: #dfe4df;
 }
 
+.sa-status-pill--saved {
+    color: #21573c;
+    background: #edf7f0;
+    border-color: #c9e3d2;
+}
+
+/* Hub Layout (Career Assessment & Academic Analysis) */
+.sa-hub-page {
+    max-width: 980px;
+}
+
+.sa-hub-stack {
+    display: grid;
+    gap: 20px;
+}
+
+.sa-hub-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 210px;
+    align-items: center;
+    gap: 28px;
+    padding: 28px 30px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgb(7 55 99 / 3%);
+}
+
+.sa-hub-card-main {
+    min-width: 0;
+}
+
+.sa-hub-card-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.sa-hub-card-head h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--green);
+    line-height: 1.3;
+}
+
+.sa-hub-card-desc {
+    margin: 0 0 16px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--muted);
+    max-width: 580px;
+}
+
+.sa-hub-metrics {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.sa-hub-progress-wrap {
+    margin-bottom: 18px;
+    max-width: 520px;
+}
+
+.sa-hub-card-footer {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+}
+
+.sa-hub-timestamp {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+.sa-hub-inline-empty {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid #e3e8e5;
+    border-radius: 9px;
+    background: #fafbf9;
+    color: #465b53;
+}
+
+.sa-hub-inline-empty svg {
+    width: 19px;
+    height: 19px;
+    color: var(--navy);
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.sa-hub-inline-empty strong {
+    display: block;
+    font-size: 13px;
+    color: var(--green);
+    margin-bottom: 3px;
+}
+
+.sa-hub-inline-empty p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--muted);
+}
+
+.sa-hub-illustration {
+    display: grid;
+    place-items: center;
+}
+
+.sa-hub-illustration svg {
+    width: 200px;
+    height: 160px;
+    max-width: 100%;
+    height: auto;
+    display: block;
+}
+
+.sa-analysis-gate {
+    padding: 22px 26px;
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 2px 10px rgb(7 55 99 / 2%);
+    text-align: center;
+}
+
+.sa-analysis-checklist {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+
+.sa-check-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid #e2e6e1;
+    background: #f7f8f6;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.sa-check-chip svg {
+    width: 13px;
+    height: 13px;
+    opacity: .45;
+}
+
+.sa-check-chip.is-done {
+    color: #21573c;
+    background: #edf7f0;
+    border-color: #c9e3d2;
+}
+
+.sa-check-chip.is-done svg {
+    opacity: 1;
+}
+
+.sa-button--analysis-bar {
+    width: 100%;
+    min-height: 46px;
+    background: #f0f2f4;
+    border-color: #dce2e7;
+    color: #556660;
+    font-weight: 600;
+}
+
+.sa-button--analysis-bar:disabled {
+    opacity: 0.78;
+}
+
+.sa-analysis-hint {
+    margin: 12px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+}
+
 /* Notices */
 .sa-notice {
     display: flex;
@@ -892,8 +1087,18 @@
     }
 
     .sa-overview-card,
-    .sa-question-card {
+    .sa-question-card,
+    .sa-hub-card {
         padding: 22px 18px;
+    }
+
+    .sa-hub-card {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
+
+    .sa-hub-illustration {
+        display: none;
     }
 
     .sa-progress-card {

@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\Admin\CareerEventController as AdminCareerEventCont
 use App\Http\Controllers\Web\Admin\CareerPathController;
 use App\Http\Controllers\Web\Admin\CourseController as AdminCourseController;
 use App\Http\Controllers\Web\Admin\ProfessionController;
+use App\Http\Controllers\Web\AcademicRecordController;
 use App\Http\Controllers\Web\AuthenticationController;
 use App\Http\Controllers\Web\CareerActionPlanController;
 use App\Http\Controllers\Web\CareerAssessmentController;
@@ -37,6 +38,14 @@ Route::middleware(['auth:web', 'role:mahasiswa'])->group(function () {
         Route::get('drafts/{draft}', [CareerAssessmentController::class, 'showDraft'])->whereNumber('draft')->name('drafts.show');
         Route::put('drafts/{draft}/answers', [CareerAssessmentController::class, 'upsertAnswer'])->whereNumber('draft')->name('drafts.answers.upsert');
         Route::post('drafts/{draft}/save', [CareerAssessmentController::class, 'saveDraft'])->whereNumber('draft')->name('drafts.save');
+    });
+
+    Route::prefix('academic-profile')->name('academic.')->group(function () {
+        Route::get('/', [AcademicRecordController::class, 'index'])->name('index');
+        Route::post('/', [AcademicRecordController::class, 'store'])->name('store');
+        Route::get('{academicRecord}/edit', [AcademicRecordController::class, 'edit'])->whereNumber('academicRecord')->name('edit');
+        Route::put('{academicRecord}', [AcademicRecordController::class, 'update'])->whereNumber('academicRecord')->name('update');
+        Route::delete('{academicRecord}', [AcademicRecordController::class, 'destroy'])->whereNumber('academicRecord')->name('destroy');
     });
 
     Route::name('careers.')->group(function () {

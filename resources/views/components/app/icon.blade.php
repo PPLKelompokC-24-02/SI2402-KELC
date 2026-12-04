@@ -39,5 +39,7 @@
         @case('external') <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3" /> @break
         @case('award') <circle cx="12" cy="8" r="6" /><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" /> @break
         @case('download') <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /> @break
+        @case('send') <path d="m22 2-7 20-4-9-9-4Z" /><path d="M22 2 11 13" /> @break
+        @case('graduation') <path d="M22 10v6M2 10l10-5 10 5-10 5z" /><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" /> @break
     @endswitch
 </svg>
