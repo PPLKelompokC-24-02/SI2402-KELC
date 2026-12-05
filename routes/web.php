@@ -1,12 +1,13 @@
 <?php
 
+use App\Http\Controllers\Web\AcademicRecordController;
 use App\Http\Controllers\Web\Admin\ActionPlanTemplateController as AdminActionPlanTemplateController;
 use App\Http\Controllers\Web\Admin\AssessmentQuestionController;
 use App\Http\Controllers\Web\Admin\CareerEventController as AdminCareerEventController;
 use App\Http\Controllers\Web\Admin\CareerPathController;
 use App\Http\Controllers\Web\Admin\CourseController as AdminCourseController;
 use App\Http\Controllers\Web\Admin\ProfessionController;
-use App\Http\Controllers\Web\AcademicRecordController;
+use App\Http\Controllers\Web\Assessor\SubmissionController as AssessorSubmissionController;
 use App\Http\Controllers\Web\AuthenticationController;
 use App\Http\Controllers\Web\CareerActionPlanController;
 use App\Http\Controllers\Web\CareerAssessmentController;
@@ -38,6 +39,7 @@ Route::middleware(['auth:web', 'role:mahasiswa'])->group(function () {
         Route::get('drafts/{draft}', [CareerAssessmentController::class, 'showDraft'])->whereNumber('draft')->name('drafts.show');
         Route::put('drafts/{draft}/answers', [CareerAssessmentController::class, 'upsertAnswer'])->whereNumber('draft')->name('drafts.answers.upsert');
         Route::post('drafts/{draft}/save', [CareerAssessmentController::class, 'saveDraft'])->whereNumber('draft')->name('drafts.save');
+        Route::post('submit', [CareerAssessmentController::class, 'submit'])->name('submit');
     });
 
     Route::prefix('academic-profile')->name('academic.')->group(function () {
@@ -109,4 +111,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', 'role:admin'])->
     Route::get('professions/{profession}/career-paths/{stage}', [CareerPathController::class, 'show'])->whereNumber('profession')->whereNumber('stage')->name('professions.career-paths.show');
     Route::put('professions/{profession}/career-paths/{stage}', [CareerPathController::class, 'update'])->whereNumber('profession')->whereNumber('stage')->name('professions.career-paths.update');
     Route::delete('professions/{profession}/career-paths/{stage}', [CareerPathController::class, 'destroy'])->whereNumber('profession')->whereNumber('stage')->name('professions.career-paths.destroy');
+});
+
+Route::prefix('assessor')->name('assessor.')->middleware(['auth:web', 'role:assessor'])->group(function () {
+    Route::get('submissions/{draft}', [AssessorSubmissionController::class, 'show'])->whereNumber('draft')->name('submissions.show');
 });

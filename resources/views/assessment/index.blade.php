@@ -3,12 +3,18 @@
 
 @push('head')
     <link rel="stylesheet" href="{{ asset('css/student-assessment.css') }}?v={{ filemtime(public_path('css/student-assessment.css')) }}">
+    <script src="{{ asset('js/assessment-hub.js') }}?v={{ filemtime(public_path('js/assessment-hub.js')) }}" defer></script>
 @endpush
 
 @section('content')
 @php
-    $isAssessmentReady = $totalQuestions > 0 && $answeredCount >= $totalQuestions;
-    $isAcademicReady = $academicCourseCount > 0;
+    $isAssessmentReady = (bool) ($validation['assessment_complete'] ?? false);
+    $isAcademicReady = (bool) ($validation['academic_complete'] ?? false);
+    $isReadyToSubmit = (bool) ($validation['ready_to_submit'] ?? false);
+    $missingSections = $validation['missing_sections'] ?? [];
+    $isUnderReview = $draft?->isUnderReview() ?? false;
+    $isRevisionRequired = $draft?->isRevisionRequired() ?? false;
+    $isPublished = $draft?->isPublished() ?? false;
 @endphp
 
 <div class="sa-page sa-hub-page">
@@ -18,9 +24,14 @@
         <div class="sa-header-copy">
             <h1>Career Assessment &amp; Academic Analysis</h1>
             <p class="sa-header-desc">
-                Lengkapi asesmen dan data akademik Anda untuk mendapatkan analisis karier dari assessor.
+                Lengkapi asesmen dan data akademik Anda untuk mengajukan peninjauan kecenderungan karier kepada Assessor.
             </p>
         </div>
+        @if ($draft)
+            <span class="sa-status-pill {{ $isLocked ? 'sa-status-pill--review' : ($isRevisionRequired ? 'sa-status-pill--revision' : 'sa-status-pill--draft') }}">
+                {{ $draft->status }}
+            </span>
+        @endif
     </div>
 
     @if (session('status'))
@@ -33,7 +44,61 @@
     @if (session('error'))
         <div class="sa-notice sa-notice--error" role="alert">
             <x-app.icon name="close" />
-            <span>{{ session('error') }}</span>
+            <div>
+                <strong>{{ session('error') }}</strong>
+                @if ($errors->any())
+                    <ul class="sa-notice-list">
+                        @foreach ($errors->all() as $err)
+                            @if ($err !== session('error'))
+                                <li>{{ $err }}</li>
+                            @endif
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    @if ($isUnderReview)
+        <div class="sa-notice sa-notice--info" role="status">
+            <x-app.icon name="assessment" />
+            <div>
+                <strong>Status Pengajuan: UNDER_REVIEW</strong>
+                <p style="margin: 4px 0 0;">
+                    Pengajuan Anda sedang ditinjau oleh Assessor
+                    @if ($submittedAtLabel)
+                        (dikirim pada {{ $submittedAtLabel }})
+                    @endif
+                    . Data Career Assessment dan Academic Profile &amp; KHS dikunci sementara selama proses review.
+                </p>
+            </div>
+        </div>
+    @elseif ($isRevisionRequired)
+        <div class="sa-notice sa-notice--warning" role="status">
+            <x-app.icon name="assessment" />
+            <div>
+                <strong>Status Pengajuan: REVISION_REQUIRED</strong>
+                <p style="margin: 4px 0 0;">
+                    Assessor meminta perbaikan data sebelum peninjauan dilanjutkan.
+                    @if ($draft->revision_notes)
+                        Catatan revisi: <em>{{ $draft->revision_notes }}</em>
+                    @endif
+                </p>
+            </div>
+        </div>
+    @elseif ($isPublished)
+        <div class="sa-notice sa-notice--success" role="status">
+            <x-app.icon name="check" />
+            <div>
+                <strong>Status Pengajuan: PUBLISHED</strong>
+                <p style="margin: 4px 0 0;">
+                    Pengajuan analisis karier Anda telah dipublikasikan
+                    @if ($submittedAtLabel)
+                        (diajukan pada {{ $submittedAtLabel }})
+                    @endif
+                    dan data pengajuan terkunci.
+                </p>
+            </div>
         </div>
     @endif
 
@@ -45,6 +110,8 @@
                     <h2 id="hub-assessment-title">Career Assessment</h2>
                     @if ($totalQuestions === 0)
                         <span class="sa-status-pill sa-status-pill--new">Belum Tersedia</span>
+                    @elseif ($isLocked)
+                        <span class="sa-status-pill sa-status-pill--review">Terkunci ({{ $draft->status }})</span>
                     @elseif ($isAssessmentReady)
                         <span class="sa-status-pill sa-status-pill--saved">Lengkap</span>
                     @elseif ($draft)
@@ -55,7 +122,7 @@
                 </div>
 
                 <p class="sa-hub-card-desc">
-                    Lengkapi asesmen untuk membantu mengidentifikasi kecenderungan bidang karier Anda.
+                    Lengkapi seluruh pernyataan asesmen untuk membantu mengidentifikasi kecenderungan bidang karier Anda.
                 </p>
 
                 @if ($totalQuestions === 0)
@@ -68,7 +135,7 @@
                     </div>
                 @else
                     <div class="sa-hub-metrics">
-                        <span class="sa-meta-pill">{{ $totalQuestions }} Pertanyaan</span>
+                        <span class="sa-meta-pill">{{ $totalQuestions }} Pertanyaan Wajib</span>
                         <span class="sa-meta-pill">{{ $categoryCount }} Kategori</span>
                         <span class="sa-meta-pill">{{ $answeredCount }} dari {{ $totalQuestions }} terjawab</span>
                     </div>
@@ -84,13 +151,17 @@
                     </div>
 
                     <div class="sa-hub-card-footer">
-                        <form method="POST" action="{{ route('assessment.start') }}">
-                            @csrf
-                            <button type="submit" class="sa-button sa-button--primary">
-                                <span>{{ $draft ? 'Lanjutkan Assessment' : 'Start Assessment' }}</span>
-                                <x-arrow />
-                            </button>
-                        </form>
+                        @if ($isLocked)
+                            <span class="sa-locked-pill">Dikunci selama peninjauan</span>
+                        @else
+                            <form method="POST" action="{{ route('assessment.start') }}">
+                                @csrf
+                                <button type="submit" class="sa-button sa-button--primary">
+                                    <span>{{ $draft ? 'Lanjutkan Assessment' : 'Start Assessment' }}</span>
+                                    <x-arrow />
+                                </button>
+                            </form>
+                        @endif
                         @if ($lastSavedLabel)
                             <span class="sa-hub-timestamp">Terakhir disimpan: {{ $lastSavedLabel }}</span>
                         @endif
@@ -124,15 +195,19 @@
             <div class="sa-hub-card-main">
                 <div class="sa-hub-card-head">
                     <h2 id="hub-academic-title">Academic Profile &amp; KHS</h2>
-                    @if ($isAcademicReady)
+                    @if ($isLocked)
+                        <span class="sa-status-pill sa-status-pill--review">Terkunci ({{ $draft->status }})</span>
+                    @elseif ($isAcademicReady)
                         <span class="sa-status-pill sa-status-pill--saved">Tersimpan</span>
+                    @elseif ($academicCourseCount > 0)
+                        <span class="sa-status-pill sa-status-pill--draft">Perlu Perbaikan</span>
                     @else
                         <span class="sa-status-pill sa-status-pill--new">Belum Dimulai</span>
                     @endif
                 </div>
 
                 <p class="sa-hub-card-desc">
-                    Masukkan data akademik Anda agar assessor dapat mempertimbangkan performa akademik bersama hasil asesmen.
+                    Masukkan data akademik Anda agar Assessor dapat mempertimbangkan performa akademik bersama hasil asesmen.
                 </p>
 
                 <div class="sa-hub-metrics">
@@ -143,7 +218,11 @@
 
                 <div class="sa-hub-card-footer">
                     <a href="{{ route('academic.index') }}" class="sa-button sa-button--primary">
-                        <span>{{ $isAcademicReady ? 'Kelola Data Akademik' : 'Enter Academic Data' }}</span>
+                        @if ($isLocked)
+                            <span>Lihat Data Akademik</span>
+                        @else
+                            <span>{{ $academicCourseCount > 0 ? 'Kelola Data Akademik' : 'Enter Academic Data' }}</span>
+                        @endif
                         <x-arrow />
                     </a>
                     @if ($academicLastSavedLabel)
@@ -175,37 +254,162 @@
             </div>
         </section>
 
-        {{-- Bottom Bar: Start Analysis (US-05 preparation) --}}
+        {{-- Card 3: Submission Readiness (US-05) --}}
         <section class="sa-analysis-gate" aria-labelledby="hub-analysis-title">
-            <h2 id="hub-analysis-title" class="sr-only">Pengajuan Analisis Karier</h2>
+            <div class="sa-readiness-header">
+                <div>
+                    <h2 id="hub-analysis-title" class="sa-readiness-title">Submission Readiness</h2>
+                    <p class="sa-readiness-subtitle">Pengajuan Analisis Karier untuk Peninjauan Assessor</p>
+                </div>
+                @if ($isUnderReview)
+                    <span class="sa-status-pill sa-status-pill--review">UNDER_REVIEW</span>
+                @elseif ($isPublished)
+                    <span class="sa-status-pill sa-status-pill--saved">PUBLISHED</span>
+                @elseif ($isReadyToSubmit)
+                    <span class="sa-status-pill sa-status-pill--saved">Siap Diajukan</span>
+                @else
+                    <span class="sa-status-pill sa-status-pill--new">Belum Lengkap</span>
+                @endif
+            </div>
 
             <div class="sa-analysis-checklist" aria-label="Status kelengkapan pengajuan">
                 <span class="sa-check-chip {{ $isAssessmentReady ? 'is-done' : '' }}">
-                    <x-app.icon name="check" />
+                    <x-app.icon name="{{ $isAssessmentReady ? 'check' : 'close' }}" />
                     <span>Career Assessment {{ $isAssessmentReady ? 'Lengkap' : 'Belum Lengkap' }}</span>
                 </span>
                 <span class="sa-check-chip {{ $isAcademicReady ? 'is-done' : '' }}">
-                    <x-app.icon name="check" />
-                    <span>Academic Profile &amp; KHS {{ $isAcademicReady ? 'Tersimpan' : 'Belum Diisi' }}</span>
+                    <x-app.icon name="{{ $isAcademicReady ? 'check' : 'close' }}" />
+                    <span>Academic Profile &amp; KHS {{ $isAcademicReady ? 'Lengkap' : 'Belum Lengkap' }}</span>
                 </span>
             </div>
 
-            <button
-                type="button"
-                class="sa-button sa-button--analysis-bar"
-                disabled
-                aria-disabled="true"
-                title="Pengajuan analisis karier dapat dilakukan setelah asesmen dan data akademik lengkap."
-            >
-                <x-app.icon name="send" />
-                <span>Start Analysis</span>
-                <x-arrow />
-            </button>
+            @if ($isUnderReview)
+                <div class="sa-submitted-box" role="status">
+                    <p class="sa-submitted-title">Pengajuan telah dikirim dan sedang ditinjau oleh Assessor.</p>
+                    <div class="sa-submitted-meta">
+                        <span>Status: <strong>UNDER_REVIEW</strong></span>
+                        @if ($submittedAtLabel)
+                            <span>Waktu Pengajuan: <strong>{{ $submittedAtLabel }}</strong></span>
+                        @endif
+                        @if ($draft?->assessor)
+                            <span>Assessor Peninjau: <strong>{{ $draft->assessor->name }}</strong></span>
+                        @endif
+                    </div>
+                    <p class="sa-analysis-hint">
+                        Data Career Assessment dan Academic Profile &amp; KHS telah disimpan sebagai snapshot pengajuan dan dikunci selama proses peninjauan.
+                    </p>
+                </div>
+            @elseif ($isPublished)
+                <div class="sa-submitted-box" role="status">
+                    <p class="sa-submitted-title">Pengajuan analisis karier telah selesai ditinjau dan dipublikasikan.</p>
+                    <div class="sa-submitted-meta">
+                        <span>Status: <strong>PUBLISHED</strong></span>
+                        @if ($submittedAtLabel)
+                            <span>Waktu Pengajuan: <strong>{{ $submittedAtLabel }}</strong></span>
+                        @endif
+                    </div>
+                </div>
+            @elseif (! $isReadyToSubmit)
+                <div class="sa-incomplete-box" role="region" aria-label="Daftar data yang perlu dilengkapi">
+                    <p class="sa-incomplete-heading">
+                        Pengajuan belum dapat dilakukan. Masih ada data yang perlu dilengkapi.
+                    </p>
+                    @if ($missingSections !== [])
+                        <ul class="sa-missing-list">
+                            @foreach ($missingSections as $section)
+                                <li class="sa-missing-item">
+                                    <div class="sa-missing-copy">
+                                        <strong>{{ $section['title'] }}</strong>
+                                        <span>{{ $section['message'] }}</span>
+                                    </div>
+                                    <a href="{{ $section['action_url'] }}" class="sa-button sa-button--outline sa-button--small">
+                                        <span>{{ $section['action_label'] }}</span>
+                                        <x-arrow />
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
 
-            <p class="sa-analysis-hint">
-                Lengkapi <strong>Career Assessment</strong> dan <strong>Academic Profile &amp; KHS</strong> terlebih dahulu sebelum mengajukan analisis karier kepada Assessor.
-            </p>
+                <button
+                    type="button"
+                    class="sa-button sa-button--analysis-bar"
+                    disabled
+                    aria-disabled="true"
+                >
+                    <x-app.icon name="send" />
+                    <span>Submit for Review</span>
+                    <x-arrow />
+                </button>
+            @else
+                <p class="sa-ready-copy">
+                    Seluruh data Career Assessment dan Academic Profile &amp; KHS sudah lengkap dan valid. Anda dapat mengajukan data ini kepada Assessor untuk ditinjau.
+                </p>
+
+                <button
+                    type="button"
+                    class="sa-button sa-button--primary sa-button--submit-review"
+                    data-open-submit-modal
+                >
+                    <x-app.icon name="send" />
+                    <span>Submit for Review</span>
+                    <x-arrow />
+                </button>
+
+                <noscript>
+                    <form method="POST" action="{{ route('assessment.submit') }}" style="margin-top: 12px;">
+                        @csrf
+                        <button type="submit" class="sa-button sa-button--primary sa-button--submit-review">
+                            <span>Konfirmasi Pengajuan (Submit for Review)</span>
+                        </button>
+                    </form>
+                </noscript>
+            @endif
         </section>
     </div>
+
+    @if ($isReadyToSubmit && ! $isLocked)
+        <dialog class="sa-confirm-dialog" id="submit-confirmation-modal" data-submit-modal aria-labelledby="submit-modal-title" aria-describedby="submit-modal-desc">
+            <div class="sa-modal-head">
+                <h2 id="submit-modal-title">Konfirmasi Pengajuan Career Assessment</h2>
+                <button type="button" class="sa-modal-close" data-close-submit-modal aria-label="Tutup modal">&times;</button>
+            </div>
+
+            <div class="sa-modal-body">
+                <div class="sa-modal-summary">
+                    <div class="sa-modal-summary-row">
+                        <span class="sa-modal-summary-label">Career Assessment</span>
+                        <span class="sa-modal-summary-value">Lengkap ({{ $answeredCount }} dari {{ $totalQuestions }} jawaban valid)</span>
+                    </div>
+                    <div class="sa-modal-summary-row">
+                        <span class="sa-modal-summary-label">Academic Profile &amp; KHS</span>
+                        <span class="sa-modal-summary-value">Lengkap ({{ $academicSemesterCount }} Semester, {{ $academicCourseCount }} Mata Kuliah, {{ $academicTotalSks }} SKS)</span>
+                    </div>
+                    <div class="sa-modal-summary-row">
+                        <span class="sa-modal-summary-label">Tujuan Pengajuan</span>
+                        <span class="sa-modal-summary-value">Dikirimkan kepada Assessor untuk ditinjau</span>
+                    </div>
+                </div>
+
+                <p id="submit-modal-desc" class="sa-modal-warning">
+                    Pastikan seluruh data Career Assessment dan Academic Profile &amp; KHS sudah benar. Setelah pengajuan dikirim, data yang ditinjau akan dikunci selama proses review oleh Assessor.
+                </p>
+            </div>
+
+            <div class="sa-modal-actions">
+                <button type="button" class="sa-button sa-button--outline" data-close-submit-modal>
+                    Cancel
+                </button>
+                <form method="POST" action="{{ route('assessment.submit') }}" data-confirm-submit-form>
+                    @csrf
+                    <button type="submit" class="sa-button sa-button--primary" data-confirm-submit-btn>
+                        <span>Konfirmasi Pengajuan</span>
+                        <x-arrow />
+                    </button>
+                </form>
+            </div>
+        </dialog>
+    @endif
 </div>
 @endsection
