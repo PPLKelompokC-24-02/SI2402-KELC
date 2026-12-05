@@ -8,61 +8,49 @@ use App\Models\AssessmentAnswer;
 use App\Models\AssessmentDraft;
 use App\Models\AssessmentOption;
 use App\Models\AssessmentQuestion;
-use App\Models\StudentAcademicRecord;
 use App\Models\User;
+use App\Services\AssessmentSubmissionValidator;
+use App\Services\SubmitAssessmentSubmission;
 use App\Support\AppLayout;
 use Carbon\CarbonInterface;
+use DomainException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class CareerAssessmentController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, AssessmentSubmissionValidator $validator): View
     {
         Gate::authorize('viewAny', AssessmentDraft::class);
 
         $user = $request->user('web');
-        $activeQuestions = $this->activeQuestions();
-        $totalQuestions = $activeQuestions->count();
-        $categoryCount = $activeQuestions->pluck('assessment_category_id')->unique()->count();
-
-        $draft = $this->findActiveDraft($user);
-        $answeredCount = 0;
-
-        if ($draft && $totalQuestions > 0) {
-            $activeIds = $activeQuestions->pluck('id')->all();
-            $answeredCount = $draft->answers()
-                ->whereIn('assessment_question_id', $activeIds)
-                ->count();
-        }
-
-        $progressPercent = $totalQuestions > 0 ? (int) round(($answeredCount / $totalQuestions) * 100) : 0;
-
-        $academicQuery = StudentAcademicRecord::query()->where('user_id', $user->id);
-        $academicCourseCount = (clone $academicQuery)->count();
-        $academicSemesterCount = (clone $academicQuery)->distinct('semester')->count('semester');
-        $academicTotalSks = (int) (clone $academicQuery)->sum('sks');
-        $academicLastUpdated = (clone $academicQuery)->max('updated_at');
+        $submission = $this->findLatestSubmission($user);
+        $validation = $validator->validate($user, $submission);
 
         return view('assessment.index', [
             ...AppLayout::data($user),
-            'draft' => $draft,
-            'totalQuestions' => $totalQuestions,
-            'categoryCount' => $categoryCount,
-            'answeredCount' => $answeredCount,
-            'progressPercent' => $progressPercent,
-            'lastSavedLabel' => $this->formatLastSaved($draft?->last_saved_at),
-            'academicCourseCount' => $academicCourseCount,
-            'academicSemesterCount' => $academicSemesterCount,
-            'academicTotalSks' => $academicTotalSks,
-            'academicLastSavedLabel' => $academicLastUpdated
-                ? $this->formatLastSaved(\Illuminate\Support\Carbon::parse($academicLastUpdated))
+            'draft' => $submission,
+            'validation' => $validation,
+            'isLocked' => $validation['is_locked'],
+            'totalQuestions' => $validation['total_questions'],
+            'categoryCount' => $validation['category_count'],
+            'answeredCount' => $validation['valid_answer_count'],
+            'progressPercent' => $validation['progress_percent'],
+            'lastSavedLabel' => $this->formatLastSaved($submission?->last_saved_at),
+            'submittedAtLabel' => $this->formatLastSaved($submission?->submitted_at),
+            'academicCourseCount' => $validation['academic_course_count'],
+            'academicSemesterCount' => $validation['academic_semester_count'],
+            'academicTotalSks' => $validation['academic_total_sks'],
+            'academicLastSavedLabel' => $validation['academic_last_updated_at']
+                ? $this->formatLastSaved(Carbon::parse($validation['academic_last_updated_at']))
                 : null,
         ]);
     }
@@ -71,22 +59,33 @@ class CareerAssessmentController extends Controller
     {
         Gate::authorize('create', AssessmentDraft::class);
 
+        $user = $request->user('web');
+        if ($this->hasLockedSubmission($user)) {
+            return redirect()->route('assessment.index')
+                ->with('error', 'Data sedang ditinjau oleh Assessor sehingga tidak dapat diubah saat ini.');
+        }
+
         $activeQuestions = $this->activeQuestions();
         if ($activeQuestions->isEmpty()) {
             return redirect()->route('assessment.index')
                 ->with('error', 'Belum ada pertanyaan asesmen yang aktif saat ini.');
         }
 
-        $this->findOrCreateActiveDraft($request->user('web'));
+        $this->findOrCreateActiveDraft($user);
 
         return redirect()->route('assessment.fill');
     }
 
-    public function fill(Request $request): View
+    public function fill(Request $request): View|RedirectResponse
     {
         Gate::authorize('viewAny', AssessmentDraft::class);
 
         $user = $request->user('web');
+        if ($this->hasLockedSubmission($user)) {
+            return redirect()->route('assessment.index')
+                ->with('error', 'Data sedang ditinjau oleh Assessor sehingga tidak dapat diubah saat ini.');
+        }
+
         $questions = $this->activeQuestions();
 
         if ($questions->isEmpty()) {
@@ -109,7 +108,7 @@ class CareerAssessmentController extends Controller
         return $this->renderFillView($request, $user, $draft, $questions);
     }
 
-    public function showDraft(Request $request, AssessmentDraft $draft): View|JsonResponse
+    public function showDraft(Request $request, AssessmentDraft $draft): View|JsonResponse|RedirectResponse
     {
         Gate::authorize('view', $draft);
 
@@ -126,6 +125,7 @@ class CareerAssessmentController extends Controller
                     'status' => $draft->status,
                     'last_question_id' => $draft->last_question_id,
                     'last_saved_at' => $draft->last_saved_at?->toISOString(),
+                    'submitted_at' => $draft->submitted_at?->toISOString(),
                 ],
                 'answered_count' => $answered,
                 'total_questions' => $total,
@@ -134,7 +134,72 @@ class CareerAssessmentController extends Controller
             ]);
         }
 
+        if ($draft->isLocked()) {
+            return redirect()->route('assessment.index')
+                ->with('error', 'Data sedang ditinjau oleh Assessor sehingga tidak dapat diubah saat ini.');
+        }
+
         return $this->renderFillView($request, $request->user('web'), $draft, $questions);
+    }
+
+    public function submit(Request $request, SubmitAssessmentSubmission $submitService): JsonResponse|RedirectResponse
+    {
+        Gate::authorize('viewAny', AssessmentDraft::class);
+
+        $user = $request->user('web');
+
+        try {
+            $submission = $submitService->submit($user);
+        } catch (ValidationException $e) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pengajuan belum dapat dilakukan. Periksa kembali data yang belum lengkap.',
+                    'errors' => $e->errors(),
+                ], 422);
+            }
+
+            return redirect()->route('assessment.index')
+                ->with('error', 'Pengajuan belum dapat dilakukan. Periksa kembali data yang belum lengkap.')
+                ->withErrors($e->errors());
+        } catch (DomainException $e) {
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 409);
+            }
+
+            return redirect()->route('assessment.index')
+                ->with('error', $e->getMessage());
+        } catch (Throwable $e) {
+            report($e);
+
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Pengajuan gagal dikirim. Silakan coba kembali.',
+                ], 500);
+            }
+
+            return redirect()->route('assessment.index')
+                ->with('error', 'Pengajuan gagal dikirim. Silakan coba kembali.');
+        }
+
+        $successMessage = 'Pengajuan berhasil dikirim. Career Assessment dan data akademik Anda sekarang sedang menunggu peninjauan Assessor.';
+
+        if ($request->wantsJson() || $request->ajax()) {
+            return response()->json([
+                'success' => true,
+                'message' => $successMessage,
+                'status' => $submission->status,
+                'submitted_at' => $submission->submitted_at?->toISOString(),
+                'submitted_at_label' => $this->formatLastSaved($submission->submitted_at),
+            ]);
+        }
+
+        return redirect()->route('assessment.index')
+            ->with('status', $successMessage);
     }
 
     public function upsertAnswer(SaveAssessmentAnswerRequest $request, AssessmentDraft $draft): JsonResponse|RedirectResponse
@@ -202,7 +267,7 @@ class CareerAssessmentController extends Controller
         } elseif (! is_array($batchAnswers) || $batchAnswers === []) {
             DB::transaction(function () use ($draft, $questions, $currentPosition, $intent) {
                 $locked = AssessmentDraft::query()->lockForUpdate()->findOrFail($draft->id);
-                abort_unless($locked->isDraft(), 403, 'Draft asesmen sudah dikunci.');
+                abort_unless($locked->isEditableByStudent(), 403, 'Data sedang ditinjau oleh Assessor sehingga tidak dapat diubah saat ini.');
 
                 $targetPos = match ($intent) {
                     'prev' => max(1, $currentPosition - 1),
@@ -326,19 +391,27 @@ class CareerAssessmentController extends Controller
             ->get();
     }
 
-    private function findActiveDraft(User $user): ?AssessmentDraft
+    private function findLatestSubmission(User $user): ?AssessmentDraft
     {
-        return AssessmentDraft::where('user_id', $user->id)
-            ->where('status', AssessmentDraft::STATUS_DRAFT)
+        return AssessmentDraft::query()
+            ->where('user_id', $user->id)
             ->orderByDesc('id')
             ->first();
+    }
+
+    private function hasLockedSubmission(User $user): bool
+    {
+        return AssessmentDraft::query()
+            ->where('user_id', $user->id)
+            ->whereIn('status', [AssessmentDraft::STATUS_UNDER_REVIEW, AssessmentDraft::STATUS_PUBLISHED])
+            ->exists();
     }
 
     private function findOrCreateActiveDraft(User $user): AssessmentDraft
     {
         return DB::transaction(function () use ($user) {
             $existing = AssessmentDraft::where('user_id', $user->id)
-                ->where('status', AssessmentDraft::STATUS_DRAFT)
+                ->whereIn('status', [AssessmentDraft::STATUS_DRAFT, AssessmentDraft::STATUS_REVISION_REQUIRED])
                 ->orderByDesc('id')
                 ->first();
 
@@ -395,7 +468,7 @@ class CareerAssessmentController extends Controller
 
         return DB::transaction(function () use ($draft, $question, $option) {
             $lockedDraft = AssessmentDraft::query()->lockForUpdate()->findOrFail($draft->id);
-            abort_unless($lockedDraft->isDraft(), 403, 'Draft asesmen tidak dapat diubah karena status bukan DRAFT.');
+            abort_unless($lockedDraft->isEditableByStudent(), 403, 'Data sedang ditinjau oleh Assessor sehingga tidak dapat diubah saat ini.');
 
             $answer = AssessmentAnswer::updateOrCreate(
                 [

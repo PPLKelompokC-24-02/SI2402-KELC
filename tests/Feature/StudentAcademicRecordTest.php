@@ -32,7 +32,7 @@ class StudentAcademicRecordTest extends ApiTestCase
             ->assertSee('Career Assessment')
             ->assertSee('Academic Profile &amp; KHS', false)
             ->assertSee('Enter Academic Data')
-            ->assertSee('Start Analysis')
+            ->assertSee('Submit for Review')
             ->assertSee('href="'.route('academic.index').'"', false);
 
         StudentAcademicRecord::create([
