@@ -63,6 +63,11 @@
             <x-app.icon name="assessment" />
             <span>Data akademik Anda sedang dikunci sementara karena pengajuan analisis karier berstatus <strong>Under Review</strong> atau <strong>Published</strong>.</span>
         </div>
+    @elseif (isset($revisionDraft) && $revisionDraft && filled($revisionDraft->revision_notes))
+        <div class="ac-notice ac-notice--warning" role="status">
+            <x-app.icon name="assessment" />
+            <span><strong>Permintaan Revisi (Revision Required):</strong> {{ $revisionDraft->revision_notes }}</span>
+        </div>
     @endif
 
     {{-- Summary Strip --}}

@@ -79,6 +79,55 @@ class AssessmentDraft extends Model
         return $this->hasMany(SubmissionAcademicSnapshot::class);
     }
 
+    public function evaluations(): HasMany
+    {
+        return $this->hasMany(AssessmentEvaluation::class, 'assessment_draft_id')
+            ->orderByDesc('submission_version');
+    }
+
+    public function currentEvaluation(): ?AssessmentEvaluation
+    {
+        if ($this->relationLoaded('evaluations')) {
+            return $this->evaluations->firstWhere('submission_version', (int) $this->version);
+        }
+
+        return $this->evaluations()
+            ->where('submission_version', (int) $this->version)
+            ->first();
+    }
+
+    public function publishedEvaluation(): ?AssessmentEvaluation
+    {
+        if (! $this->isPublished()) {
+            return null;
+        }
+
+        $evaluation = $this->currentEvaluation();
+        if (! $evaluation || ! $evaluation->isPublished()) {
+            return null;
+        }
+
+        return $evaluation;
+    }
+
+    public function scoreStatusLabel(): string
+    {
+        return $this->currentEvaluation()?->scoreStatusLabel() ?? AssessmentEvaluation::STATUS_UNGRADED;
+    }
+
+    public function formattedScore(): ?string
+    {
+        return $this->currentEvaluation()?->formattedScore();
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->status) {
+            self::STATUS_REVISION_REQUIRED => 'Revision Required',
+            default => $this->status,
+        };
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::STATUS_DRAFT;

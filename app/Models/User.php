@@ -41,6 +41,11 @@ class User extends Authenticatable
         return $this->hasMany(AssessmentDraft::class, 'assessor_id');
     }
 
+    public function assessmentEvaluations(): HasMany
+    {
+        return $this->hasMany(AssessmentEvaluation::class, 'assessor_id');
+    }
+
     public function academicRecords(): HasMany
     {
         return $this->hasMany(StudentAcademicRecord::class);
