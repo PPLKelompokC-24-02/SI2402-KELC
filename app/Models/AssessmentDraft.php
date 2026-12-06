@@ -87,12 +87,14 @@ class AssessmentDraft extends Model
 
     public function currentEvaluation(): ?AssessmentEvaluation
     {
+        $version = (int) $this->version;
+
         if ($this->relationLoaded('evaluations')) {
-            return $this->evaluations->firstWhere('submission_version', (int) $this->version);
+            return $this->evaluations->firstWhere('submission_version', $version);
         }
 
         return $this->evaluations()
-            ->where('submission_version', (int) $this->version)
+            ->where('submission_version', $version)
             ->first();
     }
 

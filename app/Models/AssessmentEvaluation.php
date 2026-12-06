@@ -26,6 +26,10 @@ class AssessmentEvaluation extends Model
         'published_at',
     ];
 
+    protected $attributes = [
+        'submission_version' => 1,
+    ];
+
     protected function casts(): array
     {
         return [
@@ -37,6 +41,11 @@ class AssessmentEvaluation extends Model
     }
 
     public function submission(): BelongsTo
+    {
+        return $this->belongsTo(AssessmentDraft::class, 'assessment_draft_id');
+    }
+
+    public function assessmentDraft(): BelongsTo
     {
         return $this->belongsTo(AssessmentDraft::class, 'assessment_draft_id');
     }
@@ -66,6 +75,30 @@ class AssessmentEvaluation extends Model
         return $this->published_at !== null;
     }
 
+    public function hasEvaluationNotes(): bool
+    {
+        return trim((string) $this->evaluation_notes) !== '';
+    }
+
+    public function hasFeedback(): bool
+    {
+        return trim((string) $this->feedback) !== '';
+    }
+
+    public function hasCareerRecommendation(): bool
+    {
+        return $this->recommended_career_category_id !== null
+            || $this->recommended_profession_id !== null
+            || trim((string) $this->career_recommendation) !== '';
+    }
+
+    public function isCompleteForPublication(): bool
+    {
+        return $this->hasEvaluationNotes()
+            && $this->hasFeedback()
+            && $this->hasCareerRecommendation();
+    }
+
     public function scoreStatusLabel(): string
     {
         return $this->hasScore() ? self::STATUS_GRADED : self::STATUS_UNGRADED;
@@ -87,7 +120,7 @@ class AssessmentEvaluation extends Model
         $parts = array_filter([
             $this->recommendedProfession?->name,
             $this->recommendedCategory?->name,
-            $this->career_recommendation,
+            trim((string) $this->career_recommendation) !== '' ? trim((string) $this->career_recommendation) : null,
         ]);
 
         return $parts !== [] ? implode(' — ', $parts) : null;
