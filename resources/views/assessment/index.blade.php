@@ -73,11 +73,11 @@
                 </p>
             </div>
         </div>
-    @elseif ($isRevisionRequired)
+        @elseif ($isRevisionRequired)
         <div class="sa-notice sa-notice--warning" role="status">
             <x-app.icon name="assessment" />
             <div>
-                <strong>Status Pengajuan: REVISION_REQUIRED</strong>
+                <strong>Status Pengajuan: REVISION_REQUIRED (Revision Required)</strong>
                 <p style="margin: 4px 0 0;">
                     Assessor meminta perbaikan data sebelum peninjauan dilanjutkan.
                     @if ($draft->revision_notes)
@@ -321,6 +321,32 @@
                         </a>
                     </div>
                 </div>
+
+                @if ($publishedEvaluation)
+                    <div class="sa-overview-card" style="margin-top: 16px;" aria-labelledby="published-eval-heading">
+                        <h3 id="published-eval-heading" style="margin: 0 0 12px; font-size: 15px; color: var(--green);">
+                            Hasil Evaluasi &amp; Rekomendasi Karier (Published)
+                        </h3>
+                        <div class="sa-submitted-meta" style="margin-bottom: 12px;">
+                            @if ($publishedEvaluation->hasScore())
+                                <span>Nilai Penilaian: <strong>{{ $publishedEvaluation->formattedScore() }}</strong></span>
+                            @endif
+                            @if ($publishedEvaluation->recommendationSummary())
+                                <span>Rekomendasi Karier: <strong>{{ $publishedEvaluation->recommendationSummary() }}</strong></span>
+                            @endif
+                        </div>
+                        @if (filled($publishedEvaluation->evaluation_notes))
+                            <p style="margin: 0 0 8px; font-size: 13px; line-height: 1.65;">
+                                <strong>Catatan Evaluasi:</strong> {{ $publishedEvaluation->evaluation_notes }}
+                            </p>
+                        @endif
+                        @if (filled($publishedEvaluation->feedback))
+                            <p style="margin: 0; font-size: 13px; line-height: 1.65;">
+                                <strong>Feedback Assessor:</strong> {{ $publishedEvaluation->feedback }}
+                            </p>
+                        @endif
+                    </div>
+                @endif
             @elseif (! $isReadyToSubmit)
                 <div class="sa-incomplete-box" role="region" aria-label="Daftar data yang perlu dilengkapi">
                     <p class="sa-incomplete-heading">

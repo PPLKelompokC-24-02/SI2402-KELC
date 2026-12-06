@@ -11,7 +11,8 @@ class AssessmentPublicationValidator
 {
     /**
      * Memeriksa kesiapan publikasi hasil analisis karier berdasarkan status pengajuan,
-     * otorisasi Assessor penanggung jawab, dan kelengkapan evaluasi pada versi aktif.
+     * otorisasi Assessor penanggung jawab, dan kelengkapan evaluasi pada versi aktif
+     * sesuai kontrak data US-07 (evaluation_notes, feedback, dan minimal satu rekomendasi karier).
      *
      * @return array<string, mixed>
      */
@@ -25,13 +26,15 @@ class AssessmentPublicationValidator
         $isAlreadyPublished = $submission->isPublished();
 
         $evaluation = AssessmentEvaluation::query()
+            ->with(['recommendedCategory', 'recommendedProfession'])
             ->where('assessment_draft_id', $submission->id)
-            ->where('version', (int) $submission->version)
+            ->where('submission_version', (int) $submission->version)
             ->first();
 
         $hasCurrentEvaluation = $evaluation !== null;
-        $hasSummary = $evaluation !== null && $evaluation->hasEvaluationSummary();
-        $hasRecommendations = $evaluation !== null && $evaluation->hasRecommendations();
+        $hasEvaluationNotes = $evaluation !== null && $evaluation->hasEvaluationNotes();
+        $hasFeedback = $evaluation !== null && $evaluation->hasFeedback();
+        $hasCareerRecommendation = $evaluation !== null && $evaluation->hasCareerRecommendation();
 
         $errors = [];
 
@@ -48,12 +51,16 @@ class AssessmentPublicationValidator
         if (! $hasCurrentEvaluation) {
             $errors['evaluation'] = 'Hasil evaluasi untuk versi pengajuan aktif (Versi '.$submission->version.') belum tersedia.';
         } else {
-            if (! $hasSummary) {
-                $errors['evaluation_summary'] = 'Ringkasan evaluasi wajib diisi sebelum hasil analisis dipublikasikan.';
+            if (! $hasEvaluationNotes) {
+                $errors['evaluation_notes'] = 'Catatan evaluasi wajib diisi sebelum hasil analisis dipublikasikan.';
             }
 
-            if (! $hasRecommendations) {
-                $errors['recommendations'] = 'Rekomendasi karier wajib diisi sebelum hasil analisis dipublikasikan.';
+            if (! $hasFeedback) {
+                $errors['feedback'] = 'Feedback untuk mahasiswa wajib diisi sebelum hasil analisis dipublikasikan.';
+            }
+
+            if (! $hasCareerRecommendation) {
+                $errors['career_recommendation'] = 'Minimal satu rekomendasi karier (bidang pekerjaan, profesi, atau catatan rekomendasi) wajib diisi sebelum publikasi.';
             }
         }
 
@@ -84,20 +91,28 @@ class AssessmentPublicationValidator
                     : 'Belum ada data evaluasi untuk Versi '.$submission->version.'.',
             ],
             [
-                'key' => 'evaluation_summary',
-                'label' => 'Ringkasan evaluasi terisi',
-                'passed' => $hasSummary,
-                'message' => $hasSummary
-                    ? 'Ringkasan evaluasi telah dilengkapi.'
-                    : 'Ringkasan evaluasi belum diisi.',
+                'key' => 'evaluation_notes',
+                'label' => 'Catatan evaluasi terisi',
+                'passed' => $hasEvaluationNotes,
+                'message' => $hasEvaluationNotes
+                    ? 'Catatan evaluasi telah dilengkapi.'
+                    : 'Catatan evaluasi belum diisi.',
             ],
             [
-                'key' => 'recommendations',
-                'label' => 'Rekomendasi karier terisi',
-                'passed' => $hasRecommendations,
-                'message' => $hasRecommendations
-                    ? 'Rekomendasi karier telah dilengkapi.'
-                    : 'Rekomendasi karier belum diisi.',
+                'key' => 'feedback',
+                'label' => 'Feedback untuk mahasiswa terisi',
+                'passed' => $hasFeedback,
+                'message' => $hasFeedback
+                    ? 'Feedback untuk mahasiswa telah dilengkapi.'
+                    : 'Feedback untuk mahasiswa belum diisi.',
+            ],
+            [
+                'key' => 'career_recommendation',
+                'label' => 'Rekomendasi karier tersedia',
+                'passed' => $hasCareerRecommendation,
+                'message' => $hasCareerRecommendation
+                    ? 'Rekomendasi bidang/profesi karier telah dilengkapi.'
+                    : 'Belum ada bidang pekerjaan, profesi, atau catatan rekomendasi karier yang diisi.',
             ],
         ];
 
@@ -107,13 +122,15 @@ class AssessmentPublicationValidator
             'is_already_published' => $isAlreadyPublished,
             'has_current_evaluation' => $hasCurrentEvaluation,
             'evaluation' => $evaluation,
-            'evaluation_summary_complete' => $hasSummary,
-            'recommendations_complete' => $hasRecommendations,
+            'evaluation_notes_complete' => $hasEvaluationNotes,
+            'feedback_complete' => $hasFeedback,
+            'career_recommendation_complete' => $hasCareerRecommendation,
             'ready_to_publish' => $isAssignedAssessor
                 && $isUnderReview
                 && $hasCurrentEvaluation
-                && $hasSummary
-                && $hasRecommendations,
+                && $hasEvaluationNotes
+                && $hasFeedback
+                && $hasCareerRecommendation,
             'checklist' => $checklist,
             'errors' => $errors,
         ];

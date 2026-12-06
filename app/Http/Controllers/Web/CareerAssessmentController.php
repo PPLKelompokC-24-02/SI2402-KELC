@@ -35,10 +35,15 @@ class CareerAssessmentController extends Controller
         $submission = $this->findLatestSubmission($user);
         $submission?->loadMissing(['assessor', 'publisher']);
         $validation = $validator->validate($user, $submission);
+        $publishedEvaluation = $submission?->publishedEvaluation();
+        if ($publishedEvaluation) {
+            $publishedEvaluation->loadMissing(['recommendedCategory', 'recommendedProfession', 'assessor']);
+        }
 
         return view('assessment.index', [
             ...AppLayout::data($user),
             'draft' => $submission,
+            'publishedEvaluation' => $publishedEvaluation,
             'validation' => $validation,
             'isLocked' => $validation['is_locked'],
             'totalQuestions' => $validation['total_questions'],
@@ -221,7 +226,8 @@ class CareerAssessmentController extends Controller
             'user',
             'assessor',
             'publisher',
-            'evaluations',
+            'evaluations.recommendedCategory',
+            'evaluations.recommendedProfession',
             'answerSnapshots' => fn ($q) => $q
                 ->where('version', $submission->version)
                 ->orderBy('question_code')

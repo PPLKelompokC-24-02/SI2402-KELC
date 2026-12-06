@@ -36,29 +36,43 @@
         <h2 class="pub-section-title" id="student-evaluation-heading">Evaluasi &amp; Rekomendasi Assessor</h2>
 
         @if ($evaluation)
-            @if ($evaluation->score !== null)
+            @if ($evaluation->hasScore())
                 <div class="pub-eval-block">
-                    <span class="pub-eval-label">Skor / Penilaian</span>
-                    <span class="pub-score-pill">{{ number_format((float) $evaluation->score, 2) }}</span>
+                    <span class="pub-eval-label">Nilai Penilaian</span>
+                    <span class="pub-score-pill">{{ $evaluation->formattedScore() }}</span>
                 </div>
             @endif
 
-            <div class="pub-eval-block">
-                <span class="pub-eval-label">Ringkasan Evaluasi</span>
-                <p class="pub-eval-content">{{ $evaluation->evaluation_summary }}</p>
-            </div>
+            @if ($evaluation->hasEvaluationNotes())
+                <div class="pub-eval-block">
+                    <span class="pub-eval-label">Catatan Evaluasi</span>
+                    <p class="pub-eval-content">{{ $evaluation->evaluation_notes }}</p>
+                </div>
+            @endif
 
-            @if (trim((string) $evaluation->feedback) !== '')
+            @if ($evaluation->hasFeedback())
                 <div class="pub-eval-block">
                     <span class="pub-eval-label">Feedback Assessor</span>
                     <p class="pub-eval-content">{{ $evaluation->feedback }}</p>
                 </div>
             @endif
 
-            <div class="pub-eval-block">
-                <span class="pub-eval-label">Rekomendasi Karier</span>
-                <p class="pub-eval-content">{{ $evaluation->recommendations }}</p>
-            </div>
+            @if ($evaluation->hasCareerRecommendation())
+                <div class="pub-eval-block">
+                    <span class="pub-eval-label">Rekomendasi Karier</span>
+                    <div class="pub-eval-content">
+                        @if ($evaluation->recommendedCategory)
+                            <div><strong>Bidang Pekerjaan:</strong> {{ $evaluation->recommendedCategory->name }}</div>
+                        @endif
+                        @if ($evaluation->recommendedProfession)
+                            <div><strong>Profesi Karier:</strong> {{ $evaluation->recommendedProfession->name }}</div>
+                        @endif
+                        @if (trim((string) $evaluation->career_recommendation) !== '')
+                            <div style="{{ ($evaluation->recommendedCategory || $evaluation->recommendedProfession) ? 'margin-top: 8px;' : '' }}">{{ $evaluation->career_recommendation }}</div>
+                        @endif
+                    </div>
+                </div>
+            @endif
         @else
             <p class="pub-eval-empty">Data evaluasi belum tersedia.</p>
         @endif

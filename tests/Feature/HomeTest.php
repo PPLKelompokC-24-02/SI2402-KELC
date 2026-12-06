@@ -73,7 +73,7 @@ class HomeTest extends ApiTestCase
         foreach ($sections as $section) {
             foreach ($section['items'] as $item) {
 
-                if (in_array($item['route'], ['home', 'logout', 'admin.professions.index', 'admin.courses.index', 'admin.questions.index', 'assessment.index', 'assessor.publications.index', 'careers.index', 'admin.action-templates.index', 'action-plan.index', 'admin.events.index', 'cv.index', 'events.index'], true)) {
+                if (in_array($item['route'], ['home', 'logout', 'admin.professions.index', 'admin.courses.index', 'admin.questions.index', 'assessment.index', 'careers.index', 'admin.action-templates.index', 'action-plan.index', 'admin.events.index', 'cv.index', 'events.index', 'assessor.submissions.index', 'assessor.reviews.index', 'assessor.evaluations.index', 'assessor.publications.index'], true)) {
                     $this->assertNotNull($item['url']);
                 } else {
                     $this->assertNull($item['url']);

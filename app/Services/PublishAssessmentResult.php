@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\AssessmentDraft;
+use App\Models\AssessmentEvaluation;
 use App\Models\Role;
 use App\Models\User;
 use DomainException;
@@ -17,7 +18,8 @@ class PublishAssessmentResult
     ) {}
 
     /**
-     * Memublikasikan hasil analisis karier secara atomik untuk pengajuan versi aktif.
+     * Memublikasikan hasil analisis karier secara atomik untuk pengajuan versi aktif,
+     * termasuk menyinkronkan published_at pada assessment_drafts dan assessment_evaluations.
      *
      * @throws AuthorizationException
      * @throws DomainException
@@ -50,17 +52,26 @@ class PublishAssessmentResult
                 throw ValidationException::withMessages($validation['errors']);
             }
 
+            $publishedAt = now();
+
             $locked->forceFill([
                 'status' => AssessmentDraft::STATUS_PUBLISHED,
-                'published_at' => now(),
+                'published_at' => $publishedAt,
                 'published_by' => $assessor->id,
+            ])->save();
+
+            /** @var AssessmentEvaluation $evaluation */
+            $evaluation = $validation['evaluation'];
+            $evaluation->forceFill([
+                'published_at' => $publishedAt,
             ])->save();
 
             return $locked->fresh([
                 'user',
                 'assessor',
                 'publisher',
-                'evaluations',
+                'evaluations.recommendedCategory',
+                'evaluations.recommendedProfession',
                 'answerSnapshots',
                 'academicSnapshots',
             ]);

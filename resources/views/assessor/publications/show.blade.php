@@ -41,6 +41,14 @@
                 </span>
             </div>
         </div>
+        @if (! $isPublished)
+            <div>
+                <a class="sa-button sa-button--outline sa-button--small" href="{{ route('assessor.submissions.show', $submission) }}">
+                    <x-app.icon name="edit" />
+                    <span>Kelola Evaluasi (US-07)</span>
+                </a>
+            </div>
+        @endif
     </div>
 
     @if (session('status'))
@@ -93,37 +101,49 @@
                 </h2>
 
                 @if ($evaluation)
-                    @if ($evaluation->score !== null)
-                        <div class="pub-eval-block">
-                            <span class="pub-eval-label">Skor / Nilai Evaluasi</span>
-                            <span class="pub-score-pill">{{ number_format((float) $evaluation->score, 2) }}</span>
-                        </div>
-                    @endif
-
                     <div class="pub-eval-block">
-                        <span class="pub-eval-label">Ringkasan Evaluasi</span>
-                        @if ($evaluation->hasEvaluationSummary())
-                            <p class="pub-eval-content">{{ $evaluation->evaluation_summary }}</p>
+                        <span class="pub-eval-label">Skor / Nilai Evaluasi (Opsional)</span>
+                        @if ($evaluation->hasScore())
+                            <span class="pub-score-pill">{{ $evaluation->formattedScore() }}</span>
                         @else
-                            <p class="pub-eval-empty">Ringkasan evaluasi belum diisi atau masih kosong.</p>
+                            <span class="sa-meta-pill">{{ \App\Models\AssessmentEvaluation::STATUS_UNGRADED }}</span>
                         @endif
                     </div>
 
                     <div class="pub-eval-block">
-                        <span class="pub-eval-label">Feedback untuk Mahasiswa (Opsional)</span>
-                        @if (trim((string) $evaluation->feedback) !== '')
+                        <span class="pub-eval-label">Catatan Evaluasi</span>
+                        @if ($evaluation->hasEvaluationNotes())
+                            <p class="pub-eval-content">{{ $evaluation->evaluation_notes }}</p>
+                        @else
+                            <p class="pub-eval-empty">Catatan evaluasi belum diisi atau masih kosong.</p>
+                        @endif
+                    </div>
+
+                    <div class="pub-eval-block">
+                        <span class="pub-eval-label">Feedback untuk Mahasiswa</span>
+                        @if ($evaluation->hasFeedback())
                             <p class="pub-eval-content">{{ $evaluation->feedback }}</p>
                         @else
-                            <p class="pub-eval-empty">Tidak ada catatan feedback tambahan.</p>
+                            <p class="pub-eval-empty">Feedback untuk mahasiswa belum diisi atau masih kosong.</p>
                         @endif
                     </div>
 
                     <div class="pub-eval-block">
                         <span class="pub-eval-label">Rekomendasi Karier</span>
-                        @if ($evaluation->hasRecommendations())
-                            <p class="pub-eval-content">{{ $evaluation->recommendations }}</p>
+                        @if ($evaluation->hasCareerRecommendation())
+                            <div class="pub-eval-content">
+                                @if ($evaluation->recommendedCategory)
+                                    <div><strong>Bidang Pekerjaan:</strong> {{ $evaluation->recommendedCategory->name }}</div>
+                                @endif
+                                @if ($evaluation->recommendedProfession)
+                                    <div><strong>Profesi Karier:</strong> {{ $evaluation->recommendedProfession->name }}</div>
+                                @endif
+                                @if (trim((string) $evaluation->career_recommendation) !== '')
+                                    <div style="{{ ($evaluation->recommendedCategory || $evaluation->recommendedProfession) ? 'margin-top: 8px;' : '' }}">{{ $evaluation->career_recommendation }}</div>
+                                @endif
+                            </div>
                         @else
-                            <p class="pub-eval-empty">Rekomendasi karier belum diisi atau masih kosong.</p>
+                            <p class="pub-eval-empty">Rekomendasi bidang pekerjaan, profesi, atau catatan rekomendasi belum diisi.</p>
                         @endif
                     </div>
                 @else
@@ -264,12 +284,12 @@
                         <span class="sa-modal-summary-value">Versi {{ $submission->version }}</span>
                     </div>
                     <div class="sa-modal-summary-row">
-                        <span class="sa-modal-summary-label">Ringkasan Evaluasi</span>
-                        <span class="sa-modal-summary-value">{{ Str::limit($evaluation?->evaluation_summary, 70) }}</span>
+                        <span class="sa-modal-summary-label">Catatan Evaluasi</span>
+                        <span class="sa-modal-summary-value">{{ Str::limit($evaluation?->evaluation_notes, 70) }}</span>
                     </div>
                     <div class="sa-modal-summary-row">
                         <span class="sa-modal-summary-label">Rekomendasi Karier</span>
-                        <span class="sa-modal-summary-value">{{ Str::limit($evaluation?->recommendations, 70) }}</span>
+                        <span class="sa-modal-summary-value">{{ Str::limit($evaluation?->recommendationSummary(), 70) }}</span>
                     </div>
                 </div>
 

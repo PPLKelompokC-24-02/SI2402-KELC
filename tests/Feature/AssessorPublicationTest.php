@@ -6,6 +6,8 @@ use App\Models\AssessmentAnswer;
 use App\Models\AssessmentDraft;
 use App\Models\AssessmentEvaluation;
 use App\Models\AssessmentQuestion;
+use App\Models\CareerCategory;
+use App\Models\Profession;
 use App\Models\Role;
 use App\Models\StudentAcademicRecord;
 use App\Models\User;
@@ -69,12 +71,13 @@ class AssessorPublicationTest extends ApiTestCase
     {
         return AssessmentEvaluation::create(array_merge([
             'assessment_draft_id' => $submission->id,
-            'version' => $submission->version,
+            'submission_version' => $submission->version,
             'assessor_id' => $assessor->id,
             'score' => 88.50,
-            'evaluation_summary' => 'Mahasiswa menunjukkan ketertarikan kuat pada analisis sistem bisnis dan pemodelan proses.',
+            'evaluation_notes' => 'Mahasiswa menunjukkan ketertarikan kuat pada analisis sistem bisnis dan pemodelan proses.',
             'feedback' => 'Pertahankan nilai mata kuliah inti perancangan sistem dan tingkatkan portofolio studi kasus.',
-            'recommendations' => 'System Analyst, Business Analyst',
+            'career_recommendation' => 'System Analyst, Business Analyst',
+            'evaluated_at' => now(),
         ], $overrides));
     }
 
@@ -164,7 +167,8 @@ class AssessorPublicationTest extends ApiTestCase
     }
 
     /**
-     * AC-02: Evaluasi tidak lengkap (tidak ada record, kosong, atau hanya whitespace) menyebabkan publikasi ditolak.
+     * AC-02 (Opsi A): Evaluasi tidak lengkap (tidak ada record, kosong, atau hanya whitespace pada
+     * evaluation_notes, feedback, atau seluruh field rekomendasi karier) menyebabkan publikasi ditolak.
      */
     public function test_ac02_incomplete_or_whitespace_evaluation_rejects_publication(): void
     {
@@ -185,47 +189,56 @@ class AssessorPublicationTest extends ApiTestCase
 
         $this->assertSame(AssessmentDraft::STATUS_UNDER_REVIEW, $submission->fresh()->status);
 
-        // 2. Record evaluasi ada, namun evaluation_summary dan recommendations hanya whitespace
+        // 2. Record evaluasi ada, namun evaluation_notes, feedback, dan career_recommendation hanya whitespace
         $evaluation = AssessmentEvaluation::create([
             'assessment_draft_id' => $submission->id,
-            'version' => $submission->version,
+            'submission_version' => $submission->version,
             'assessor_id' => $assessor->id,
-            'evaluation_summary' => "   \n\t ",
-            'recommendations' => '   ',
+            'evaluation_notes' => "   \n\t ",
+            'feedback' => '   ',
+            'career_recommendation' => '   ',
         ]);
 
         $this->postJson(route('assessor.publications.publish', $submission))
             ->assertUnprocessable()
-            ->assertJsonValidationErrors(['evaluation_summary', 'recommendations']);
+            ->assertJsonValidationErrors(['evaluation_notes', 'feedback', 'career_recommendation']);
 
-        // 3. evaluation_summary terisi, recommendations masih kosong
+        // 3. evaluation_notes terisi, tetapi feedback & rekomendasi masih kosong
         $evaluation->update([
-            'evaluation_summary' => 'Evaluasi lengkap.',
-            'recommendations' => '',
+            'evaluation_notes' => 'Catatan evaluasi lengkap.',
+            'feedback' => '',
+            'career_recommendation' => '',
         ]);
 
         $this->post(route('assessor.publications.publish', $submission))
             ->assertRedirect(route('assessor.publications.show', $submission))
             ->assertSessionHas('error')
-            ->assertSessionHasErrors(['recommendations']);
+            ->assertSessionHasErrors(['feedback', 'career_recommendation']);
 
         $this->assertSame(AssessmentDraft::STATUS_UNDER_REVIEW, $submission->fresh()->status);
         $this->assertNull($submission->fresh()->published_at);
         $this->assertNull($submission->fresh()->published_by);
+        $this->assertNull($evaluation->fresh()->published_at);
     }
 
     /**
-     * AC-02: Field opsional (score dan feedback) tidak dipaksa wajib agar publikasi berhasil.
+     * AC-02 (Opsi A): Score tetap opsional, dan rekomendasi karier sah apabila minimal salah satu dari
+     * recommended_career_category_id, recommended_profession_id, atau career_recommendation terisi.
      */
-    public function test_ac02_optional_fields_score_and_feedback_are_not_required_for_publication(): void
+    public function test_ac02_optional_score_not_required_and_structured_profession_recommendation_is_valid(): void
     {
         $student = $this->user('mahasiswa');
         $assessor = $this->user('assessor');
         $submission = $this->createUnderReviewSubmission($student, $assessor);
 
-        $this->createCompleteEvaluation($submission, $assessor, [
+        $category = CareerCategory::firstOrFail();
+        $profession = Profession::where('career_category_id', $category->id)->firstOrFail();
+
+        $evaluation = $this->createCompleteEvaluation($submission, $assessor, [
             'score' => null,
-            'feedback' => null,
+            'recommended_career_category_id' => $category->id,
+            'recommended_profession_id' => $profession->id,
+            'career_recommendation' => null,
         ]);
 
         $this->actingAs($assessor, 'web')
@@ -234,8 +247,10 @@ class AssessorPublicationTest extends ApiTestCase
             ->assertSessionHas('status');
 
         $submission->refresh();
+        $evaluation->refresh();
         $this->assertSame(AssessmentDraft::STATUS_PUBLISHED, $submission->status);
         $this->assertNotNull($submission->published_at);
+        $this->assertNotNull($evaluation->published_at);
         $this->assertSame($assessor->id, $submission->published_by);
     }
 
@@ -249,7 +264,7 @@ class AssessorPublicationTest extends ApiTestCase
         $submission = $this->createUnderReviewSubmission($student, $assessor);
 
         // Evaluasi dibuat pada versi 1
-        $this->createCompleteEvaluation($submission, $assessor, ['version' => 1]);
+        $this->createCompleteEvaluation($submission, $assessor, ['submission_version' => 1]);
 
         // Simulasikan permintaan revisi dan resubmit oleh mahasiswa -> version menjadi 2
         $submission->update([
@@ -281,9 +296,10 @@ class AssessorPublicationTest extends ApiTestCase
 
         // Setelah evaluasi versi 2 dibuat, barulah publikasi berhasil
         $this->createCompleteEvaluation($submission, $assessor, [
-            'version' => 2,
-            'evaluation_summary' => 'Evaluasi versi 2 sudah ditinjau ulang dan lengkap.',
-            'recommendations' => 'Data Analyst, Business Intelligence Analyst',
+            'submission_version' => 2,
+            'evaluation_notes' => 'Evaluasi versi 2 sudah ditinjau ulang dan lengkap.',
+            'feedback' => 'Peningkatan performa akademik sudah baik.',
+            'career_recommendation' => 'Data Analyst, Business Intelligence Analyst',
         ]);
 
         $this->post(route('assessor.publications.publish', $submission))
@@ -317,15 +333,15 @@ class AssessorPublicationTest extends ApiTestCase
     }
 
     /**
-     * AC-03, AC-04, AC-06: Publikasi berhasil mengubah status ke PUBLISHED, mencatat published_at & published_by,
-     * dan menolak publikasi ulang tanpa mengubah metadata publikasi awal.
+     * AC-03, AC-04, AC-06: Publikasi berhasil mengubah status ke PUBLISHED, mencatat published_at di
+     * assessment_drafts & assessment_evaluations serta published_by, dan menolak publikasi ulang.
      */
     public function test_ac03_ac04_ac06_publish_changes_status_records_audit_fields_and_blocks_republish(): void
     {
         $student = $this->user('mahasiswa');
         $assessor = $this->user('assessor');
         $submission = $this->createUnderReviewSubmission($student, $assessor);
-        $this->createCompleteEvaluation($submission, $assessor);
+        $evaluation = $this->createCompleteEvaluation($submission, $assessor);
 
         Carbon::setTestNow(Carbon::create(2026, 12, 6, 14, 30, 0, 'Asia/Jakarta'));
 
@@ -337,9 +353,17 @@ class AssessorPublicationTest extends ApiTestCase
                 ->assertSessionHas('status');
 
             $submission->refresh();
+            $evaluation->refresh();
+
             $this->assertSame(AssessmentDraft::STATUS_PUBLISHED, $submission->status);
             $this->assertNotNull($submission->published_at);
             $this->assertSame($assessor->id, $submission->published_by);
+            $this->assertNotNull($evaluation->published_at);
+            $this->assertSame(
+                $submission->published_at->toIso8601String(),
+                $evaluation->published_at->toIso8601String()
+            );
+
             $firstPublishedAt = $submission->published_at->toIso8601String();
 
             // Detail assessor menampilkan status PUBLISHED dan metadata publikasi
@@ -361,10 +385,75 @@ class AssessorPublicationTest extends ApiTestCase
                 ]);
 
             $this->assertSame($firstPublishedAt, $submission->fresh()->published_at->toIso8601String());
+            $this->assertSame($firstPublishedAt, $evaluation->fresh()->published_at->toIso8601String());
             $this->assertSame($assessor->id, $submission->fresh()->published_by);
         } finally {
             Carbon::setTestNow();
         }
+    }
+
+    /**
+     * Integrasi Penuh US-07 -> US-08 -> Mahasiswa:
+     * Evaluasi yang disimpan melalui endpoint US-07 dapat dipublikasikan melalui endpoint US-08
+     * dan tampil baik di /assessment (US-07) maupun di /assessment/result (US-08).
+     */
+    public function test_integration_us07_evaluation_can_be_published_via_us08_and_viewed_by_student(): void
+    {
+        $student = $this->user('mahasiswa');
+        $assessor = $this->user('assessor');
+        $submission = $this->createUnderReviewSubmission($student, $assessor);
+
+        $category = CareerCategory::where('name', 'Data & Analytics')->firstOrFail();
+        $profession = Profession::where('career_category_id', $category->id)->firstOrFail();
+
+        // 1. Assessor menyimpan evaluasi melalui US-07
+        $this->actingAs($assessor, 'web')
+            ->put(route('assessor.submissions.evaluation.update', $submission), [
+                'score' => 92,
+                'evaluation_notes' => 'Analisis kuat pada pengolahan data dan pemodelan relasional.',
+                'feedback' => 'Pertahankan performa pada mata kuliah analitik.',
+                'recommended_career_category_id' => $category->id,
+                'recommended_profession_id' => $profession->id,
+                'career_recommendation' => 'Fokuskan pengembangan portofolio Data Analytics.',
+            ])
+            ->assertRedirect(route('assessor.submissions.show', $submission));
+
+        // 2. Sebelum dipublikasikan, mahasiswa belum melihat evaluasi
+        $this->actingAs($student, 'web')
+            ->get(route('assessment.index'))
+            ->assertOk()
+            ->assertDontSee('Analisis kuat pada pengolahan data')
+            ->assertDontSee('Hasil Evaluasi &amp; Rekomendasi Karier (Published)', false);
+
+        // 3. Assessor membuka halaman publikasi US-08 dan memublikasikan
+        $this->actingAs($assessor, 'web')
+            ->get(route('assessor.publications.show', $submission))
+            ->assertOk()
+            ->assertSee('data-open-publish-modal', false)
+            ->assertSee($profession->name);
+
+        $this->post(route('assessor.publications.publish', $submission))
+            ->assertRedirect(route('assessor.publications.show', $submission))
+            ->assertSessionHas('status');
+
+        // 4. Mahasiswa melihat hasil evaluasi di /assessment (US-07) dan /assessment/result (US-08)
+        $this->actingAs($student, 'web')
+            ->get(route('assessment.index'))
+            ->assertOk()
+            ->assertSee('PUBLISHED')
+            ->assertSee('Hasil Evaluasi &amp; Rekomendasi Karier (Published)', false)
+            ->assertSee('Analisis kuat pada pengolahan data')
+            ->assertSee('Lihat Hasil Analisis');
+
+        $this->get(route('assessment.result'))
+            ->assertOk()
+            ->assertSee('Analisis kuat pada pengolahan data')
+            ->assertSee('Pertahankan performa pada mata kuliah analitik.')
+            ->assertSee($category->name)
+            ->assertSee($profession->name)
+            ->assertSee('Fokuskan pengembangan portofolio Data Analytics.')
+            ->assertSee('92')
+            ->assertSee($assessor->name);
     }
 
     /**
@@ -381,8 +470,8 @@ class AssessorPublicationTest extends ApiTestCase
         $draftEvaluationText = 'Draft evaluasi rahasia belum boleh dilihat mahasiswa sebelum publish.';
         $draftRecommendationText = 'Rekomendasi Rahasia Pra-Publikasi';
         $this->createCompleteEvaluation($submission, $assessor, [
-            'evaluation_summary' => $draftEvaluationText,
-            'recommendations' => $draftRecommendationText,
+            'evaluation_notes' => $draftEvaluationText,
+            'career_recommendation' => $draftRecommendationText,
         ]);
 
         // 1. Saat masih UNDER_REVIEW: mahasiswa pemilik tidak boleh mengakses hasil maupun melihat draft evaluasi
@@ -416,7 +505,7 @@ class AssessorPublicationTest extends ApiTestCase
             ->assertSee($draftEvaluationText)
             ->assertSee($draftRecommendationText)
             ->assertSee('Pertahankan nilai mata kuliah inti perancangan sistem')
-            ->assertSee('88.50')
+            ->assertSee('88.5')
             ->assertSee($assessor->name)
             ->assertSee('bukan penentu mutlak');
 
@@ -478,7 +567,7 @@ class AssessorPublicationTest extends ApiTestCase
     }
 
     /**
-     * Integritas DB: Satu versi pengajuan hanya dapat memiliki satu evaluasi (unique constraint draft + version).
+     * Integritas DB: Satu versi pengajuan hanya dapat memiliki satu evaluasi (unique constraint draft + submission_version).
      */
     public function test_database_enforces_unique_evaluation_per_submission_and_version(): void
     {

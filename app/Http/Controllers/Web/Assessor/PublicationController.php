@@ -45,7 +45,7 @@ class PublicationController extends Controller
             ->count();
 
         $submissions = $baseQuery
-            ->with(['user', 'publisher', 'evaluations'])
+            ->with(['user', 'publisher', 'evaluations.recommendedCategory', 'evaluations.recommendedProfession'])
             ->when($statusFilter === 'under_review', fn ($q) => $q->where('status', AssessmentDraft::STATUS_UNDER_REVIEW))
             ->when($statusFilter === 'published', fn ($q) => $q->where('status', AssessmentDraft::STATUS_PUBLISHED))
             ->when($keyword !== '', function ($q) use ($keyword) {
@@ -91,7 +91,8 @@ class PublicationController extends Controller
             'user',
             'assessor',
             'publisher',
-            'evaluations',
+            'evaluations.recommendedCategory',
+            'evaluations.recommendedProfession',
             'answerSnapshots' => fn ($q) => $q
                 ->where('version', $draft->version)
                 ->orderBy('question_code')

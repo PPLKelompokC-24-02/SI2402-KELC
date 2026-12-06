@@ -117,7 +117,12 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', 'role:admin'])->
 });
 
 Route::prefix('assessor')->name('assessor.')->middleware(['auth:web', 'role:assessor'])->group(function () {
+    Route::get('submissions', [AssessorSubmissionController::class, 'index'])->name('submissions.index');
+    Route::get('reviews', [AssessorSubmissionController::class, 'reviews'])->name('reviews.index');
+    Route::get('evaluations', [AssessorSubmissionController::class, 'evaluations'])->name('evaluations.index');
     Route::get('submissions/{draft}', [AssessorSubmissionController::class, 'show'])->whereNumber('draft')->name('submissions.show');
+    Route::put('submissions/{draft}/evaluation', [AssessorSubmissionController::class, 'saveEvaluation'])->whereNumber('draft')->name('submissions.evaluation.update');
+    Route::post('submissions/{draft}/request-revision', [AssessorSubmissionController::class, 'requestRevision'])->whereNumber('draft')->name('submissions.revision.store');
     Route::get('publications', [AssessorPublicationController::class, 'index'])->name('publications.index');
     Route::get('publications/{draft}', [AssessorPublicationController::class, 'show'])->whereNumber('draft')->name('publications.show');
     Route::post('publications/{draft}/publish', [AssessorPublicationController::class, 'publish'])->whereNumber('draft')->name('publications.publish');
