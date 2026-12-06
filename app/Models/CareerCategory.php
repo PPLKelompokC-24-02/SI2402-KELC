@@ -13,4 +13,9 @@ class CareerCategory extends Model
     {
         return $this->hasMany(Profession::class);
     }
+
+    public function courses(): HasMany
+    {
+        return $this->hasMany(Course::class);
+    }
 }

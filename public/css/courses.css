@@ -1,0 +1,472 @@
+/* Styles for Admin Course Management */
+.course-page {
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+}
+
+.course-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+}
+
+.course-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 20px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+}
+
+.course-heading h1 {
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--navy);
+    margin: 0 0 6px;
+}
+
+.course-heading p {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0;
+}
+
+.course-notice {
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 20px;
+    line-height: 1.5;
+}
+
+.course-notice--success {
+    background: #edf7ed;
+    color: #1e4620;
+    border: 1px solid #c8e6c9;
+}
+
+.course-notice--error {
+    background: #fde8e8;
+    color: #9b1c1c;
+    border: 1px solid #f8b4b4;
+}
+
+.course-list-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.course-filters {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.course-filters .search-field {
+    flex: 1;
+    min-width: 220px;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.course-filters .search-field svg {
+    position: absolute;
+    left: 12px;
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.course-filters .search-field input {
+    width: 100%;
+    padding-left: 36px;
+}
+
+.course-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    text-align: left;
+}
+
+.course-table th {
+    background: #f8fafc;
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border);
+}
+
+.course-table td {
+    padding: 14px;
+    border-bottom: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+
+.course-table tr:hover td {
+    background: #fbfcfd;
+}
+
+.course-code {
+    display: inline-block;
+    padding: 2px 8px;
+    background: #edf3f8;
+    color: var(--navy);
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 4px;
+    font-family: monospace;
+}
+
+.course-name-link {
+    font-weight: 600;
+    color: var(--navy);
+    text-decoration: none;
+    font-size: 14px;
+}
+
+.course-name-link:hover {
+    text-decoration: underline;
+}
+
+.course-desc-excerpt {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 4px 0 0;
+}
+
+.course-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 500;
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.course-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.course-status--active {
+    color: #1e7e34;
+}
+
+.course-status--active span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #28a745;
+}
+
+.course-status--inactive {
+    color: #6c757d;
+}
+
+.course-status--inactive span {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #adb5bd;
+}
+
+.course-empty {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--muted);
+}
+
+.course-empty svg {
+    width: 48px;
+    height: 48px;
+    margin-bottom: 12px;
+    color: #cbd5e1;
+}
+
+.course-empty h2 {
+    font-size: 18px;
+    color: var(--navy);
+    margin: 0 0 6px;
+}
+
+.course-empty p {
+    font-size: 13px;
+    margin: 0;
+}
+
+/* Profession checkbox grid in form */
+.profession-selection-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 10px;
+    max-height: 240px;
+    overflow-y: auto;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #fdfefe;
+}
+
+.profession-checkbox-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--navy);
+    cursor: pointer;
+}
+
+.profession-checkbox-item input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+}
+
+/* Detail page sections */
+.course-detail-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 20px;
+}
+
+.course-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.course-detail-item dt {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+}
+
+.course-detail-item dd {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--navy);
+    margin: 0;
+}
+
+.mapped-professions-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.mapped-profession-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: #edf3f8;
+    color: var(--navy);
+    font-size: 12px;
+    font-weight: 500;
+    text-decoration: none;
+    border: 1px solid #d0e0ed;
+}
+
+.mapped-profession-badge:hover {
+    background: #e2edf5;
+}
+
+.course-show-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 24px;
+    align-items: start;
+}
+
+.table-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+}
+
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 18px;
+    color: var(--muted);
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.back-link svg {
+    width: 15px;
+    height: 15px;
+}
+
+.back-link:hover {
+    color: var(--navy);
+}
+
+.form-control {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    min-height: 40px;
+    border: 1px solid #dce2db;
+    border-radius: 6px;
+    color: #31483e;
+    background: white;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    transition: border-color 150ms, box-shadow 150ms;
+}
+
+.form-control::placeholder {
+    color: #859087;
+}
+
+.form-control:hover {
+    border-color: #adbcaf;
+}
+
+.form-control:focus {
+    outline: 0;
+    border-color: var(--navy);
+    box-shadow: 0 0 0 3px rgb(7 55 99 / 9%);
+}
+
+textarea.form-control {
+    resize: vertical;
+    min-height: 96px;
+}
+
+.button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 9px 16px;
+    min-height: 40px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.5;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 150ms, border-color 150ms;
+}
+
+.button svg {
+    width: 16px;
+    height: 16px;
+}
+
+.button--primary {
+    color: white;
+    background: var(--navy);
+    border-color: var(--navy);
+}
+
+.button--primary:hover {
+    background: #0c4679;
+}
+
+.button--outline {
+    color: #3e5348;
+    background: white;
+    border-color: #dbe2d9;
+}
+
+.button--outline:hover {
+    background: #f3f6f0;
+}
+
+.button--small {
+    min-height: 34px;
+    padding: 6px 12px;
+    font-size: 12px;
+}
+
+.button:disabled,
+.button[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.55;
+}
+
+.text-link {
+    color: var(--navy);
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 12px;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+}
+
+.text-link:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+    .course-page {
+        padding: 16px 12px 32px;
+    }
+
+    .course-heading {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .course-heading > .button {
+        width: 100%;
+    }
+
+    .course-filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .course-filters .search-field,
+    .course-filters > div,
+    .course-filters > button {
+        width: 100%;
+    }
+
+    .course-show-grid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
+    .profession-selection-grid {
+        grid-template-columns: 1fr;
+    }
+}

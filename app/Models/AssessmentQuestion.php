@@ -26,4 +26,9 @@ class AssessmentQuestion extends Model
     {
         return $this->hasMany(AssessmentOption::class)->orderBy('value');
     }
+
+    public function answers(): HasMany
+    {
+        return $this->hasMany(AssessmentAnswer::class);
+    }
 }

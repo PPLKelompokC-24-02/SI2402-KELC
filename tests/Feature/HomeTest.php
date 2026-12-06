@@ -72,7 +72,8 @@ class HomeTest extends ApiTestCase
         $sections = Navigation::forRole($role);
         foreach ($sections as $section) {
             foreach ($section['items'] as $item) {
-                if (in_array($item['route'], ['home', 'logout', 'admin.professions.index', 'admin.questions.index', 'careers.index', 'admin.action-templates.index', 'action-plan.index', 'admin.events.index', 'cv.index', 'events.index'], true)) {
+
+                if (in_array($item['route'], ['home', 'logout', 'admin.professions.index', 'admin.courses.index', 'admin.questions.index', 'assessment.index', 'careers.index', 'admin.action-templates.index', 'action-plan.index', 'admin.events.index', 'cv.index', 'events.index', 'assessor.submissions.index', 'assessor.reviews.index', 'assessor.evaluations.index'], true)) {
                     $this->assertNotNull($item['url']);
                 } else {
                     $this->assertNull($item['url']);
@@ -93,10 +94,14 @@ class HomeTest extends ApiTestCase
 
     public function test_navigation_does_not_enable_an_api_route_with_a_matching_name(): void
     {
-        config(['navigation.menus.mahasiswa' => [[
-            'title' => 'Pengembangan Karier',
-            'items' => [['label' => 'Career Exploration', 'icon' => 'compass', 'route' => 'professions.index']],
-        ]]]);
+        config([
+            'navigation.menus.mahasiswa' => [
+                [
+                    'title' => 'Pengembangan Karier',
+                    'items' => [['label' => 'Career Exploration', 'icon' => 'compass', 'route' => 'professions.index']],
+                ],
+            ],
+        ]);
         $this->assertNull(Navigation::forRole('mahasiswa')[0]['items'][0]['url']);
     }
 
