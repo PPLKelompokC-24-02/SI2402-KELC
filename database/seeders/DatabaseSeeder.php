@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
                 CareerEventSeeder::class,
                 ActionPlanTemplateSeeder::class,
                 AssessmentQuestionBankSeeder::class,
+                ProgressChecklistSeeder::class,
             ]);
             if (app()->environment(['local', 'testing'])) {
                 $this->call(DemoUserSeeder::class);

@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Providers;
@@ -10,6 +11,7 @@ use App\Models\Course;
 use App\Models\Profession;
 use App\Models\SavedProfession;
 use App\Models\StudentAcademicRecord;
+use App\Models\StudentProgressCheck;
 use App\Models\User;
 use App\Policies\ActionPlanPolicy;
 use App\Policies\ActionPlanTemplatePolicy;
@@ -19,6 +21,7 @@ use App\Policies\CoursePolicy;
 use App\Policies\ProfessionPolicy;
 use App\Policies\SavedProfessionPolicy;
 use App\Policies\StudentAcademicRecordPolicy;
+use App\Policies\StudentProgressCheckPolicy;
 use App\Policies\UserPolicy;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -49,11 +52,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ActionPlan::class, ActionPlanPolicy::class);
         Gate::policy(AssessmentDraft::class, AssessmentDraftPolicy::class);
         Gate::policy(SavedProfession::class, SavedProfessionPolicy::class);
+        Gate::policy(StudentProgressCheck::class, StudentProgressCheckPolicy::class);
         Gate::policy(StudentAcademicRecord::class, StudentAcademicRecordPolicy::class);
+
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(30)->by($request->ip()),
             Limit::perMinute(5)->by(hash('sha256', mb_strtolower(is_string($request->input('email')) ? trim($request->input('email')) : '').'|'.$request->ip())),
         ]);
+
         RateLimiter::for('register', fn (Request $request) => Limit::perMinute(5)->by($request->ip()));
     }
 }

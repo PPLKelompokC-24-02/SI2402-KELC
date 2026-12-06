@@ -1,0 +1,659 @@
+/* ============================================================
+   progress.css — Career Progress Tracking (US-22)
+   ============================================================ */
+
+/* ================================================================
+   PAGE WRAPPER & HEADER
+   ================================================================ */
+.progress-page {
+    max-width: 1320px;
+    margin: 0 auto;
+}
+
+.progress-page-header {
+    margin-bottom: 28px;
+}
+
+.progress-eyebrow {
+    margin: 0 0 10px;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 1.2px;
+    color: var(--navy);
+    text-transform: uppercase;
+}
+
+.progress-page-header h1 {
+    margin: 0 0 8px;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(26px, 2.6vw, 36px);
+    font-weight: 400;
+    line-height: 1.2;
+    letter-spacing: -.5px;
+    color: var(--green);
+}
+
+.progress-subtitle {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.8;
+    max-width: 540px;
+}
+
+/* ================================================================
+   LAYOUT: Kolom utama + sidebar
+   ================================================================ */
+.progress-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 280px;
+    gap: 24px;
+    align-items: start;
+}
+
+.progress-main {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+/* ================================================================
+   KARTU PROGRES KESELURUHAN
+   ================================================================ */
+.progress-overall-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 32px;
+    padding: 28px 32px;
+    background: var(--navy);
+    border-radius: 16px;
+    color: white;
+    overflow: hidden;
+    position: relative;
+}
+
+.progress-overall-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 90% 50%, rgba(168,216,209,0.12) 0%, transparent 65%);
+    pointer-events: none;
+}
+
+.progress-overall-left {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    flex-wrap: wrap;
+}
+
+.progress-overall-title {
+    position: absolute;
+    top: -48px;
+    left: 0;
+    margin: 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: #a8d8d1;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+/* Lingkaran Progress (SVG-based via CSS conic-gradient, AC-06) */
+.progress-ring-wrap {
+    flex-shrink: 0;
+}
+
+.progress-ring {
+    --pct: 0;
+    --size: 108px;
+    --stroke: 10px;
+    width: var(--size);
+    height: var(--size);
+    border-radius: 50%;
+    background: conic-gradient(
+        #a8d8d1 calc(var(--pct) * 1%),
+        rgba(255,255,255,0.12) 0%
+    );
+    display: grid;
+    place-items: center;
+    transition: background 400ms ease;
+}
+
+.progress-ring-inner {
+    width: calc(var(--size) - var(--stroke) * 2);
+    height: calc(var(--size) - var(--stroke) * 2);
+    border-radius: 50%;
+    background: var(--navy);
+    display: grid;
+    place-items: center;
+}
+
+.progress-ring-pct {
+    font-size: 20px;
+    font-weight: 700;
+    color: white;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+
+/* Stats di sebelah cincin */
+.progress-overall-stats {
+    display: flex;
+    align-items: center;
+    gap: 0;
+}
+
+.progress-stat-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 0 20px;
+}
+
+.progress-stat-item:first-child {
+    padding-left: 0;
+}
+
+.progress-stat-num {
+    font-size: 26px;
+    font-weight: 700;
+    color: white;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+}
+
+.progress-stat-num--done {
+    color: #a8d8d1;
+}
+
+.progress-stat-num--pending {
+    color: #f0c060;
+}
+
+.progress-stat-label {
+    font-size: 10px;
+    color: rgba(255,255,255,0.6);
+    letter-spacing: 0.3px;
+}
+
+.progress-stat-sep {
+    width: 1px;
+    height: 32px;
+    background: rgba(255,255,255,0.15);
+}
+
+.progress-overall-caption {
+    margin: 0;
+    font-size: 11px;
+    color: rgba(255,255,255,0.6);
+    white-space: nowrap;
+    align-self: flex-end;
+    padding-bottom: 2px;
+}
+
+/* Dekorasi kanan */
+.progress-overall-art {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.progress-overall-art-ring {
+    display: grid;
+    place-items: center;
+    width: 110px;
+    height: 110px;
+    border-radius: 50%;
+    border: 1px solid rgba(168,216,209,0.2);
+    position: relative;
+}
+
+.progress-overall-art-ring::before {
+    content: '';
+    position: absolute;
+    inset: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(168,216,209,0.12);
+}
+
+/* ================================================================
+   GRUP CHECKLIST
+   ================================================================ */
+.progress-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.progress-group-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    transition: box-shadow 180ms;
+}
+
+.progress-group-card:hover {
+    box-shadow: 0 4px 18px rgba(0,0,0,0.06);
+}
+
+/* Header kelompok */
+.progress-group-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 22px 14px;
+    border-bottom: 1px solid #f2f4f1;
+}
+
+.progress-group-header-left {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    flex: 1;
+    min-width: 0;
+}
+
+.progress-group-num {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #edf2f6;
+    color: var(--navy);
+    font-size: 11px;
+    font-weight: 700;
+    flex-shrink: 0;
+    margin-top: 1px;
+}
+
+.progress-group-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.progress-group-title {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--green);
+    line-height: 1.4;
+}
+
+.progress-group-desc {
+    margin: 0;
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.65;
+}
+
+.progress-group-header-right {
+    flex-shrink: 0;
+}
+
+.progress-group-count {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--navy);
+    white-space: nowrap;
+}
+
+/* ================================================================
+   CHECKLIST ITEMS
+   ================================================================ */
+.progress-checklist {
+    list-style: none;
+    margin: 0;
+    padding: 12px 22px;
+    display: grid;
+    gap: 2px;
+}
+
+.progress-checklist-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 9px 10px;
+    border-radius: 8px;
+    transition: background 150ms;
+}
+
+.progress-checklist-item:hover {
+    background: #f8faf8;
+}
+
+.progress-checklist-item.is-checked {
+    background: #f4fbf6;
+}
+
+/* Form bungkus tombol toggle */
+.progress-toggle-form {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    display: flex;
+}
+
+/* Tombol checkbox kustom (AC-02, AC-03) */
+.progress-checkbox {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid #c8d8c4;
+    border-radius: 6px;
+    background: white;
+    color: white;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 0;
+    transition: background 150ms, border-color 150ms;
+}
+
+.progress-checkbox:hover {
+    border-color: var(--navy);
+    background: #edf2f6;
+}
+
+.progress-checkbox--checked {
+    background: var(--navy);
+    border-color: var(--navy);
+}
+
+.progress-checkbox--checked:hover {
+    background: #0a4070;
+}
+
+.progress-checkbox:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+/* Label aktivitas */
+.progress-checklist-label {
+    font-size: 12px;
+    color: var(--green);
+    line-height: 1.6;
+    cursor: default;
+    flex: 1;
+    min-width: 0;
+}
+
+.progress-checklist-label--done {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: #a8bdb7;
+}
+
+/* ================================================================
+   FOOTER KELOMPOK: Progress bar + status
+   ================================================================ */
+.progress-group-footer {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 22px 16px;
+    border-top: 1px solid #f2f4f1;
+}
+
+.progress-group-bar-wrap {
+    flex: 1;
+    min-width: 0;
+}
+
+.progress-group-bar {
+    width: 100%;
+    height: 5px;
+    border-radius: 20px;
+    background: #e8eee5;
+    overflow: hidden;
+}
+
+.progress-group-bar-fill {
+    height: 100%;
+    border-radius: 20px;
+    background: var(--navy);
+    transition: width 400ms ease;
+    min-width: 0;
+}
+
+.progress-group-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.progress-group-pct {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--navy);
+    font-variant-numeric: tabular-nums;
+    min-width: 36px;
+    text-align: right;
+}
+
+/* Status badge */
+.progress-group-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.progress-group-status--selesai {
+    background: #e6f4ec;
+    color: #1e7f4a;
+    border: 1px solid #bde3cc;
+}
+
+.progress-group-status--dalam-proses {
+    background: #fdf5e3;
+    color: #9a6c10;
+    border: 1px solid #f0d990;
+}
+
+.progress-group-status--belum-dimulai {
+    background: #f3f5f2;
+    color: #63756c;
+    border: 1px solid #dde4da;
+}
+
+/* ================================================================
+   EMPTY STATE
+   ================================================================ */
+.progress-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 64px 24px;
+    text-align: center;
+    background: white;
+    border: 1px dashed #c8d8c4;
+    border-radius: 14px;
+}
+
+.progress-empty h3 {
+    margin: 16px 0 8px;
+    font-size: 16px;
+    color: var(--green);
+}
+
+.progress-empty p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    max-width: 340px;
+    line-height: 1.8;
+}
+
+/* ================================================================
+   SIDEBAR KANAN
+   ================================================================ */
+.progress-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: sticky;
+    top: calc(var(--topbar-height) + 24px);
+}
+
+.progress-sidebar-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+}
+
+.progress-sidebar-card--tip {
+    background: #fffbf0;
+    border-color: #f0dca0;
+}
+
+.progress-sidebar-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 0 0 14px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--green);
+}
+
+/* Daftar ringkasan per fitur */
+.progress-summary-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.progress-summary-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.progress-summary-label {
+    font-size: 11px;
+    color: var(--green);
+    line-height: 1.4;
+}
+
+.progress-summary-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.progress-summary-mini-bar {
+    flex: 1;
+    height: 4px;
+    background: #e8eee5;
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.progress-summary-mini-fill {
+    height: 100%;
+    background: var(--navy);
+    border-radius: 20px;
+    transition: width 400ms ease;
+}
+
+.progress-summary-pct {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--navy);
+    min-width: 32px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Tips */
+.progress-tip-text {
+    margin: 0;
+    font-size: 11px;
+    color: #7a6218;
+    line-height: 1.8;
+}
+
+/* ================================================================
+   RESPONSIVE
+   ================================================================ */
+@media (max-width: 1100px) {
+    .progress-layout {
+        grid-template-columns: minmax(0, 1fr) 240px;
+    }
+}
+
+@media (max-width: 860px) {
+    .progress-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .progress-sidebar {
+        position: static;
+    }
+
+    .progress-overall-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+        padding: 24px;
+    }
+
+    .progress-overall-art {
+        display: none;
+    }
+
+    .progress-overall-left {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 20px;
+    }
+
+    .progress-overall-title {
+        position: static;
+    }
+}
+
+@media (max-width: 540px) {
+    .progress-overall-stats {
+        gap: 0;
+    }
+
+    .progress-stat-item {
+        padding: 0 14px;
+    }
+
+    .progress-checklist {
+        padding: 12px 14px;
+    }
+
+    .progress-group-header {
+        padding: 16px 14px 12px;
+    }
+
+    .progress-group-footer {
+        padding: 10px 14px 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .progress-ring,
+    .progress-group-bar-fill,
+    .progress-summary-mini-fill {
+        transition: none;
+    }
+}
