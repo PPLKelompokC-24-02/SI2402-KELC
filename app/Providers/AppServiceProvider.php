@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\ActionPlan;
 use App\Models\ActionPlanTemplate;
 use App\Models\AssessmentDraft;
+use App\Models\AssessmentEvaluation;
 use App\Models\CareerEvent;
 use App\Models\Course;
 use App\Models\Profession;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Policies\ActionPlanPolicy;
 use App\Policies\ActionPlanTemplatePolicy;
 use App\Policies\AssessmentDraftPolicy;
+use App\Policies\AssessmentEvaluationPolicy;
 use App\Policies\CareerEventPolicy;
 use App\Policies\CoursePolicy;
 use App\Policies\ProfessionPolicy;
@@ -48,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ActionPlanTemplate::class, ActionPlanTemplatePolicy::class);
         Gate::policy(ActionPlan::class, ActionPlanPolicy::class);
         Gate::policy(AssessmentDraft::class, AssessmentDraftPolicy::class);
+        Gate::policy(AssessmentEvaluation::class, AssessmentEvaluationPolicy::class);
         Gate::policy(SavedProfession::class, SavedProfessionPolicy::class);
         Gate::policy(StudentAcademicRecord::class, StudentAcademicRecordPolicy::class);
         RateLimiter::for('login', fn (Request $request) => [

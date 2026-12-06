@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\Admin\CareerEventController as AdminCareerEventCont
 use App\Http\Controllers\Web\Admin\CareerPathController;
 use App\Http\Controllers\Web\Admin\CourseController as AdminCourseController;
 use App\Http\Controllers\Web\Admin\ProfessionController;
+use App\Http\Controllers\Web\Assessor\PublicationController as AssessorPublicationController;
 use App\Http\Controllers\Web\Assessor\SubmissionController as AssessorSubmissionController;
 use App\Http\Controllers\Web\AuthenticationController;
 use App\Http\Controllers\Web\CareerActionPlanController;
@@ -40,6 +41,8 @@ Route::middleware(['auth:web', 'role:mahasiswa'])->group(function () {
         Route::put('drafts/{draft}/answers', [CareerAssessmentController::class, 'upsertAnswer'])->whereNumber('draft')->name('drafts.answers.upsert');
         Route::post('drafts/{draft}/save', [CareerAssessmentController::class, 'saveDraft'])->whereNumber('draft')->name('drafts.save');
         Route::post('submit', [CareerAssessmentController::class, 'submit'])->name('submit');
+        Route::get('result', [CareerAssessmentController::class, 'result'])->name('result');
+        Route::get('drafts/{draft}/result', [CareerAssessmentController::class, 'result'])->whereNumber('draft')->name('drafts.result');
     });
 
     Route::prefix('academic-profile')->name('academic.')->group(function () {
@@ -115,4 +118,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth:web', 'role:admin'])->
 
 Route::prefix('assessor')->name('assessor.')->middleware(['auth:web', 'role:assessor'])->group(function () {
     Route::get('submissions/{draft}', [AssessorSubmissionController::class, 'show'])->whereNumber('draft')->name('submissions.show');
+    Route::get('publications', [AssessorPublicationController::class, 'index'])->name('publications.index');
+    Route::get('publications/{draft}', [AssessorPublicationController::class, 'show'])->whereNumber('draft')->name('publications.show');
+    Route::post('publications/{draft}/publish', [AssessorPublicationController::class, 'publish'])->whereNumber('draft')->name('publications.publish');
 });

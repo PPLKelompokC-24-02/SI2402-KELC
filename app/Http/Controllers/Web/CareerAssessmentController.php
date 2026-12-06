@@ -33,6 +33,7 @@ class CareerAssessmentController extends Controller
 
         $user = $request->user('web');
         $submission = $this->findLatestSubmission($user);
+        $submission?->loadMissing(['assessor', 'publisher']);
         $validation = $validator->validate($user, $submission);
 
         return view('assessment.index', [
@@ -46,6 +47,7 @@ class CareerAssessmentController extends Controller
             'progressPercent' => $validation['progress_percent'],
             'lastSavedLabel' => $this->formatLastSaved($submission?->last_saved_at),
             'submittedAtLabel' => $this->formatLastSaved($submission?->submitted_at),
+            'publishedAtLabel' => $this->formatLastSaved($submission?->published_at),
             'academicCourseCount' => $validation['academic_course_count'],
             'academicSemesterCount' => $validation['academic_semester_count'],
             'academicTotalSks' => $validation['academic_total_sks'],
@@ -200,6 +202,65 @@ class CareerAssessmentController extends Controller
 
         return redirect()->route('assessment.index')
             ->with('status', $successMessage);
+    }
+
+    public function result(Request $request, ?AssessmentDraft $draft = null): View|JsonResponse
+    {
+        Gate::authorize('viewAny', AssessmentDraft::class);
+
+        $user = $request->user('web');
+        $submission = $draft ?? $this->findLatestSubmission($user);
+
+        if (! $submission) {
+            abort(403, 'Hasil analisis karier belum tersedia atau belum dipublikasikan.');
+        }
+
+        Gate::authorize('viewPublishedResult', $submission);
+
+        $submission->load([
+            'user',
+            'assessor',
+            'publisher',
+            'evaluations',
+            'answerSnapshots' => fn ($q) => $q
+                ->where('version', $submission->version)
+                ->orderBy('question_code')
+                ->orderBy('id'),
+            'academicSnapshots' => fn ($q) => $q
+                ->where('version', $submission->version)
+                ->orderBy('semester')
+                ->orderBy('course_code')
+                ->orderBy('course_name'),
+        ]);
+
+        $evaluation = $submission->currentEvaluation();
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'submission' => [
+                    'id' => $submission->id,
+                    'status' => $submission->status,
+                    'version' => $submission->version,
+                    'submitted_at' => $submission->submitted_at?->toISOString(),
+                    'published_at' => $submission->published_at?->toISOString(),
+                    'published_by' => $submission->publisher?->name ?? $submission->assessor?->name,
+                ],
+                'evaluation' => $evaluation,
+                'answer_snapshots_count' => $submission->answerSnapshots->count(),
+                'academic_snapshots_count' => $submission->academicSnapshots->count(),
+            ]);
+        }
+
+        return view('assessment.result', [
+            ...AppLayout::data($user),
+            'submission' => $submission,
+            'evaluation' => $evaluation,
+            'answerSnapshots' => $submission->answerSnapshots,
+            'academicSnapshots' => $submission->academicSnapshots,
+            'submittedAtLabel' => $this->formatLastSaved($submission->submitted_at),
+            'publishedAtLabel' => $this->formatLastSaved($submission->published_at),
+            'publisherName' => $submission->publisher?->name ?? $submission->assessor?->name ?? 'Assessor',
+        ]);
     }
 
     public function upsertAnswer(SaveAssessmentAnswerRequest $request, AssessmentDraft $draft): JsonResponse|RedirectResponse

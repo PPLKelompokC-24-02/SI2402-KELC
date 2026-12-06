@@ -79,6 +79,24 @@ class AssessmentDraft extends Model
         return $this->hasMany(SubmissionAcademicSnapshot::class);
     }
 
+    public function evaluations(): HasMany
+    {
+        return $this->hasMany(AssessmentEvaluation::class);
+    }
+
+    public function currentEvaluation(): ?AssessmentEvaluation
+    {
+        $version = (int) $this->version;
+
+        if ($this->relationLoaded('evaluations')) {
+            return $this->evaluations->firstWhere('version', $version);
+        }
+
+        return $this->evaluations()
+            ->where('version', $version)
+            ->first();
+    }
+
     public function isDraft(): bool
     {
         return $this->status === self::STATUS_DRAFT;
