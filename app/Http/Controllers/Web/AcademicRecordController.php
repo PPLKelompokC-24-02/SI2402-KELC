@@ -47,6 +47,11 @@ class AcademicRecordController extends Controller
             ->get(['id', 'code', 'name', 'sks', 'semester']);
 
         $isLocked = $this->hasLockedSubmission($user);
+        $revisionDraft = AssessmentDraft::query()
+            ->where('user_id', $user->id)
+            ->where('status', AssessmentDraft::STATUS_REVISION_REQUIRED)
+            ->latest('id')
+            ->first();
 
         return view('academic.index', [
             ...AppLayout::data($user),
@@ -59,6 +64,7 @@ class AcademicRecordController extends Controller
             'catalogCourses' => $catalogCourses,
             'gradeOptions' => StudentAcademicRecord::GRADE_OPTIONS,
             'isLocked' => $isLocked,
+            'revisionDraft' => $revisionDraft,
         ]);
     }
 

@@ -37,6 +37,16 @@
         </div>
     @endif
 
+    @if ($draft?->isRevisionRequired() && filled($draft->revision_notes))
+        <div class="sa-notice sa-notice--warning" role="status">
+            <x-app.icon name="assessment" />
+            <div>
+                <strong>Permintaan Revisi (Revision Required)</strong>
+                <p style="margin: 4px 0 0;">Catatan revisi dari Assessor: <em>{{ $draft->revision_notes }}</em></p>
+            </div>
+        </div>
+    @endif
+
     <header class="sa-header">
         <div class="sa-header-copy">
             <p class="sa-eyebrow">CAREER ASSESSMENT</p>
