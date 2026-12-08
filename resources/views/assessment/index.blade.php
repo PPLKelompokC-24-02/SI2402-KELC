@@ -307,6 +307,18 @@
                         @if ($submittedAtLabel)
                             <span>Waktu Pengajuan: <strong>{{ $submittedAtLabel }}</strong></span>
                         @endif
+                        @if (! empty($publishedAtLabel))
+                            <span>Waktu Publikasi: <strong>{{ $publishedAtLabel }}</strong></span>
+                        @endif
+                        @if ($draft?->publisher)
+                            <span>Dipublikasikan oleh: <strong>{{ $draft->publisher->name }}</strong></span>
+                        @endif
+                    </div>
+                    <div style="margin-top: 14px;">
+                        <a href="{{ route('assessment.result') }}" class="sa-button sa-button--primary">
+                            <span>Lihat Hasil Analisis</span>
+                            <x-arrow />
+                        </a>
                     </div>
                 </div>
 

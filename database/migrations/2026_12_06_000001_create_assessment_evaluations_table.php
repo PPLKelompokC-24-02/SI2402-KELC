@@ -11,21 +11,16 @@ return new class extends Migration
         Schema::create('assessment_evaluations', function (Blueprint $table) {
             $table->id();
             $table->foreignId('assessment_draft_id')->constrained('assessment_drafts')->cascadeOnDelete();
-            $table->unsignedInteger('submission_version')->default(1);
-            $table->foreignId('assessor_id')->constrained('users')->cascadeOnDelete();
+            $table->unsignedInteger('version')->default(1);
+            $table->foreignId('assessor_id')->nullable()->constrained('users')->nullOnDelete();
             $table->decimal('score', 5, 2)->nullable();
-            $table->text('evaluation_notes')->nullable();
+            $table->text('evaluation_summary')->nullable();
             $table->text('feedback')->nullable();
-            $table->foreignId('recommended_career_category_id')->nullable()->constrained('career_categories')->nullOnDelete();
-            $table->foreignId('recommended_profession_id')->nullable()->constrained('professions')->nullOnDelete();
-            $table->text('career_recommendation')->nullable();
-            $table->text('revision_notes')->nullable();
-            $table->timestamp('evaluated_at')->nullable();
-            $table->timestamp('published_at')->nullable();
+            $table->text('recommendations')->nullable();
             $table->timestamps();
 
-            $table->unique(['assessment_draft_id', 'submission_version'], 'assessment_evaluations_draft_version_unique');
-            $table->index(['assessor_id', 'published_at'], 'assessment_evaluations_assessor_published_idx');
+            $table->unique(['assessment_draft_id', 'version'], 'assessment_evaluations_draft_version_unique');
+            $table->index(['assessor_id', 'assessment_draft_id'], 'assessment_evaluations_assessor_draft_idx');
         });
     }
 

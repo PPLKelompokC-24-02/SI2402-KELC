@@ -74,4 +74,30 @@ class AssessmentDraftPolicy
     {
         return $this->evaluate($user, $draft);
     }
+
+    public function publishAny(User $user): bool
+    {
+        return $user->hasRole(Role::ASSESSOR);
+    }
+
+    public function publish(User $user, AssessmentDraft $draft): bool
+    {
+        return $user->hasRole(Role::ASSESSOR)
+            && $draft->assessor_id !== null
+            && (int) $user->id === (int) $draft->assessor_id
+            && ! $draft->isDraft();
+    }
+
+    public function viewPublishedResult(User $user, AssessmentDraft $draft): Response|bool
+    {
+        if (! $user->hasRole(Role::MAHASISWA) || (int) $user->id !== (int) $draft->user_id) {
+            return false;
+        }
+
+        if (! $draft->isPublished()) {
+            return Response::deny('Hasil analisis karier belum dipublikasikan oleh Assessor.');
+        }
+
+        return true;
+    }
 }
