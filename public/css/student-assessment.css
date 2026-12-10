@@ -1197,6 +1197,51 @@
     cursor: not-allowed;
 }
 
+/* Student result */
+.sa-result-page .pub-eval-content,
+.sa-result-copy,
+.sa-result-details dd {
+    overflow-wrap: anywhere;
+}
+
+.sa-result-copy,
+.sa-result-details {
+    margin: 0 0 14px;
+    font-size: 14px;
+    line-height: 1.65;
+}
+
+.sa-result-details {
+    margin-bottom: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.sa-result-details dt {
+    color: var(--muted);
+}
+
+.sa-result-details dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+.sa-result-actions,
+[data-result-refresh] {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.sa-result-actions {
+    margin-top: 14px;
+}
+
+[data-result-refresh] .sa-result-copy {
+    margin: 0;
+}
+
 /* Empty State */
 .sa-empty-card {
     padding: 56px 28px;

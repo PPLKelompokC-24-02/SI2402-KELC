@@ -23,7 +23,8 @@ return [
             [
                 'title' => 'Pengembangan Karier',
                 'items' => [
-                    ['label' => 'Career Assessment & Academic Analysis', 'icon' => 'assessment', 'route' => 'assessment.index', 'active' => ['assessment.*', 'academic.*']],
+                    ['label' => 'Career Assessment & Academic Analysis', 'icon' => 'assessment', 'route' => 'assessment.index', 'active' => ['assessment.index', 'assessment.fill', 'academic.*']],
+                    ['label' => 'Status & Hasil Analisis', 'icon' => 'document', 'route' => 'assessment.result', 'active' => ['assessment.result', 'assessment.drafts.result']],
                     ['label' => 'Career Exploration & Career Path', 'icon' => 'compass', 'route' => 'careers.index', 'active' => 'careers.*'],
                     ['label' => 'Career Action Plan', 'icon' => 'plan', 'route' => 'action-plan.index', 'active' => 'action-plan.*'],
                     ['label' => 'Career Event', 'icon' => 'calendar', 'route' => 'events.index', 'active' => 'events.*'],

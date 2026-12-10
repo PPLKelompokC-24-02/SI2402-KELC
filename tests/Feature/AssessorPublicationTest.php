@@ -454,6 +454,20 @@ class AssessorPublicationTest extends ApiTestCase
             ->assertSee('Fokuskan pengembangan portofolio Data Analytics.')
             ->assertSee('92')
             ->assertSee($assessor->name);
+
+        $this->getJson(route('api.student.assessment.result'))
+            ->assertOk()
+            ->assertJsonPath('data.submission.id', $submission->id)
+            ->assertJsonPath('data.submission.status', AssessmentDraft::STATUS_PUBLISHED)
+            ->assertJsonPath('data.submission.submitted_at', $submission->submitted_at->toISOString())
+            ->assertJsonPath('data.submission.published_at', $submission->fresh()->published_at->toISOString())
+            ->assertJsonPath('data.submission.published_by', $assessor->name)
+            ->assertJsonPath('data.evaluation.score', 92)
+            ->assertJsonPath('data.evaluation.evaluation_notes', 'Analisis kuat pada pengolahan data dan pemodelan relasional.')
+            ->assertJsonPath('data.evaluation.feedback', 'Pertahankan performa pada mata kuliah analitik.')
+            ->assertJsonPath('data.evaluation.recommended_category.name', $category->name)
+            ->assertJsonPath('data.evaluation.recommended_profession.name', $profession->name)
+            ->assertJsonPath('data.evaluation.career_recommendation', 'Fokuskan pengembangan portofolio Data Analytics.');
     }
 
     /**
@@ -474,7 +488,7 @@ class AssessorPublicationTest extends ApiTestCase
             'career_recommendation' => $draftRecommendationText,
         ]);
 
-        // 1. Saat masih UNDER_REVIEW: mahasiswa pemilik tidak boleh mengakses hasil maupun melihat draft evaluasi
+        // 1. Saat masih UNDER_REVIEW, mahasiswa pemilik hanya melihat status pengajuan.
         $this->actingAs($student, 'web')
             ->get(route('assessment.index'))
             ->assertOk()
@@ -483,7 +497,11 @@ class AssessorPublicationTest extends ApiTestCase
             ->assertDontSee($draftRecommendationText)
             ->assertDontSee('Lihat Hasil Analisis');
 
-        $this->get(route('assessment.result'))->assertForbidden();
+        $this->get(route('assessment.result'))
+            ->assertOk()
+            ->assertSee('Sedang Ditinjau')
+            ->assertDontSee($draftEvaluationText)
+            ->assertDontSee($draftRecommendationText);
         $this->get(route('assessment.drafts.result', $submission))->assertForbidden();
 
         // 2. Setelah dipublikasikan oleh Assessor
@@ -518,7 +536,10 @@ class AssessorPublicationTest extends ApiTestCase
             ->get(route('assessment.drafts.result', $submission))
             ->assertForbidden();
 
-        $this->get(route('assessment.result'))->assertForbidden();
+        $this->get(route('assessment.result'))
+            ->assertOk()
+            ->assertSee('Belum Mengajukan')
+            ->assertDontSee($draftEvaluationText);
     }
 
     /**

@@ -42,6 +42,7 @@ class HomeTest extends ApiTestCase
     {
         $this->actingAs($this->user(), 'web')->get('/home')->assertOk()
             ->assertSee('Pengembangan Karier')->assertSee('Career Assessment &amp; Academic Analysis', false)
+            ->assertSee('href="'.route('assessment.result').'"', false)->assertSee('Status & Hasil Analisis')
             ->assertSee('Career Exploration &amp; Career Path', false)->assertSee('Career Action Plan')
             ->assertSee('Career Event')->assertSee('CV Builder')->assertSee('Career Progress Tracking')
             ->assertDontSee('Manajemen Profesi')->assertDontSee('Manajemen Pengguna')->assertDontSee('Pengajuan Assessment');
@@ -53,6 +54,7 @@ class HomeTest extends ApiTestCase
             ->assertSee('Manajemen Data')->assertSee('Manajemen Profesi')->assertSee('Mata Kuliah')
             ->assertSee('Career Path')->assertSee('Bank Soal Assessment')->assertSee('Template Action Plan')
             ->assertSee('Administrasi')->assertSee('Manajemen Pengguna')->assertSee('Monitoring Assessment')
+            ->assertDontSee('Status & Hasil Analisis')
             ->assertDontSee('CV Builder')->assertDontSee('Career Progress Tracking')->assertDontSee('Pengajuan Assessment');
     }
 
@@ -62,6 +64,7 @@ class HomeTest extends ApiTestCase
             ->assertSee('Penilaian Karier')->assertSee('Pengajuan Assessment')
             ->assertSee('Review Assessment &amp; Data Akademik', false)->assertSee('Evaluasi &amp; Rekomendasi Karier', false)
             ->assertSee('Publikasi Hasil Analisis')->assertSee('Riwayat Peninjauan')
+            ->assertDontSee('Status & Hasil Analisis')
             ->assertDontSee('Manajemen Profesi')->assertDontSee('Manajemen Pengguna')->assertDontSee('CV Builder');
     }
 
@@ -73,7 +76,12 @@ class HomeTest extends ApiTestCase
         foreach ($sections as $section) {
             foreach ($section['items'] as $item) {
 
-                if (in_array($item['route'], ['home', 'logout', 'admin.professions.index', 'admin.courses.index', 'admin.questions.index', 'assessment.index', 'careers.index', 'admin.action-templates.index', 'action-plan.index', 'admin.events.index', 'cv.index', 'events.index', 'assessor.submissions.index', 'assessor.reviews.index', 'assessor.evaluations.index', 'assessor.publications.index'], true)) {
+                if (in_array($item['route'], [
+                    'home', 'logout',
+                    'assessment.index', 'assessment.result', 'careers.index', 'action-plan.index', 'cv.index', 'events.index', 'progress.index',
+                    'admin.professions.index', 'admin.courses.index', 'admin.questions.index', 'admin.action-templates.index', 'admin.events.index',
+                    'assessor.submissions.index', 'assessor.reviews.index', 'assessor.evaluations.index', 'assessor.publications.index',
+                ], true)) {
                     $this->assertNotNull($item['url']);
                 } else {
                     $this->assertNull($item['url']);
