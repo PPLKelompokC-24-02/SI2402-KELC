@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SaveAssessmentAnswerRequest;
+use App\Http\Resources\AssessmentResultResource;
 use App\Models\AssessmentAnswer;
 use App\Models\AssessmentDraft;
 use App\Models\AssessmentOption;
@@ -15,6 +16,7 @@ use App\Support\AppLayout;
 use Carbon\CarbonInterface;
 use DomainException;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 
 class CareerAssessmentController extends Controller
@@ -209,64 +212,69 @@ class CareerAssessmentController extends Controller
             ->with('status', $successMessage);
     }
 
-    public function result(Request $request, ?AssessmentDraft $draft = null): View|JsonResponse
+    public function result(Request $request, ?AssessmentDraft $draft = null): Response
     {
         Gate::authorize('viewAny', AssessmentDraft::class);
 
-        $user = $request->user('web');
-        $submission = $draft ?? $this->findLatestSubmission($user);
-
-        if (! $submission) {
-            abort(403, 'Hasil analisis karier belum tersedia atau belum dipublikasikan.');
+        if ($draft) {
+            Gate::authorize('viewPublishedResult', $draft);
         }
 
-        Gate::authorize('viewPublishedResult', $submission);
+        $user = $request->user();
+        $isApi = $request->routeIs('api.student.assessment.result');
+        $headers = ['Cache-Control' => 'no-store, private'];
 
-        $submission->load([
-            'user',
-            'assessor',
-            'publisher',
-            'evaluations.recommendedCategory',
-            'evaluations.recommendedProfession',
-            'answerSnapshots' => fn ($q) => $q
-                ->where('version', $submission->version)
-                ->orderBy('question_code')
-                ->orderBy('id'),
-            'academicSnapshots' => fn ($q) => $q
-                ->where('version', $submission->version)
-                ->orderBy('semester')
-                ->orderBy('course_code')
-                ->orderBy('course_name'),
-        ]);
+        try {
+            $submission = $draft ?? $user->assessmentDrafts()
+                ->where('status', '!=', AssessmentDraft::STATUS_DRAFT)
+                ->latest('id')
+                ->first();
+            $evaluation = $submission?->publishedEvaluation();
 
-        $evaluation = $submission->currentEvaluation();
+            if ($evaluation) {
+                $evaluation->load(['recommendedCategory', 'recommendedProfession']);
+                $submission->load([
+                    'publisher',
+                    'answerSnapshots' => fn ($query) => $query->where('version', $submission->version),
+                    'academicSnapshots' => fn ($query) => $query
+                        ->where('version', $submission->version)
+                        ->orderBy('semester')
+                        ->orderBy('course_code')
+                        ->orderBy('course_name'),
+                ]);
+            }
+        } catch (QueryException $exception) {
+            report($exception);
+
+            if ($isApi || $request->wantsJson()) {
+                return response()->json(['message' => 'Status dan hasil analisis tidak dapat dimuat.'], 503, $headers);
+            }
+
+            return response()->view('assessment.result', [
+                ...AppLayout::data($user),
+                'loadFailed' => true,
+            ], 503, $headers);
+        }
+
+        if ($isApi) {
+            return (new AssessmentResultResource($submission, $evaluation))->response()->withHeaders($headers);
+        }
 
         if ($request->wantsJson()) {
-            return response()->json([
-                'submission' => [
-                    'id' => $submission->id,
-                    'status' => $submission->status,
-                    'version' => $submission->version,
-                    'submitted_at' => $submission->submitted_at?->toISOString(),
-                    'published_at' => $submission->published_at?->toISOString(),
-                    'published_by' => $submission->publisher?->name ?? $submission->assessor?->name,
-                ],
-                'evaluation' => $evaluation,
-                'answer_snapshots_count' => $submission->answerSnapshots->count(),
-                'academic_snapshots_count' => $submission->academicSnapshots->count(),
-            ]);
+            return response()->json(
+                (new AssessmentResultResource($submission, $evaluation))->resolve($request),
+                headers: $headers,
+            );
         }
 
-        return view('assessment.result', [
+        return response()->view('assessment.result', [
             ...AppLayout::data($user),
             'submission' => $submission,
             'evaluation' => $evaluation,
-            'answerSnapshots' => $submission->answerSnapshots,
-            'academicSnapshots' => $submission->academicSnapshots,
-            'submittedAtLabel' => $this->formatLastSaved($submission->submitted_at),
-            'publishedAtLabel' => $this->formatLastSaved($submission->published_at),
-            'publisherName' => $submission->publisher?->name ?? $submission->assessor?->name ?? 'Assessor',
-        ]);
+            'submittedAtLabel' => $this->formatLastSaved($submission?->submitted_at),
+            'publishedAtLabel' => $evaluation ? $this->formatLastSaved($submission->published_at) : null,
+            'publisherName' => $evaluation ? $submission->publisher?->name : null,
+        ], 200, $headers);
     }
 
     public function upsertAnswer(SaveAssessmentAnswerRequest $request, AssessmentDraft $draft): JsonResponse|RedirectResponse

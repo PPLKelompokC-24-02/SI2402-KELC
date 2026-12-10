@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\ProfessionController as AdminProfessionController
 use App\Http\Controllers\Admin\UserRoleController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProfessionController;
+use App\Http\Controllers\Web\CareerAssessmentController;
 use App\Http\Controllers\Web\FavoriteProfessionController;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful;
@@ -25,6 +26,7 @@ Route::prefix('auth')->group(function () {
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::middleware('role:mahasiswa')->group(function () {
+        Route::get('student/assessment/result', [CareerAssessmentController::class, 'result'])->name('api.student.assessment.result');
         Route::get('professions', [ProfessionController::class, 'index']);
         Route::get('professions/{profession}', [ProfessionController::class, 'show'])->whereNumber('profession');
         Route::get('action-templates', [ActionPlanTemplateController::class, 'index']);

@@ -26,6 +26,11 @@
             <p class="sa-header-desc">
                 Lengkapi asesmen dan data akademik Anda untuk mengajukan peninjauan kecenderungan karier kepada Assessor.
             </p>
+            @unless ($isPublished)
+                <div class="sa-header-meta">
+                    <a class="sa-button sa-button--outline" href="{{ route('assessment.result') }}">Status &amp; Hasil Analisis</a>
+                </div>
+            @endunless
         </div>
         @if ($draft)
             <span class="sa-status-pill {{ $isLocked ? 'sa-status-pill--review' : ($isRevisionRequired ? 'sa-status-pill--revision' : 'sa-status-pill--draft') }}">
