@@ -19,6 +19,16 @@ class AssessmentDraftPolicy
         return $user->hasRole(Role::ASSESSOR);
     }
 
+    public function viewAnyAdmin(User $user): bool
+    {
+        return $user->hasRole(Role::ADMIN);
+    }
+
+    public function viewPublishedAdmin(User $user, AssessmentDraft $draft): bool
+    {
+        return $user->hasRole(Role::ADMIN) && $draft->publishedEvaluation() !== null;
+    }
+
     public function view(User $user, AssessmentDraft $draft): bool
     {
         if ($user->hasRole(Role::MAHASISWA)) {

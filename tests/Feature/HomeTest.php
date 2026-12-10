@@ -79,7 +79,7 @@ class HomeTest extends ApiTestCase
                 if (in_array($item['route'], [
                     'home', 'logout',
                     'assessment.index', 'assessment.result', 'careers.index', 'action-plan.index', 'cv.index', 'events.index', 'progress.index',
-                    'admin.professions.index', 'admin.courses.index', 'admin.questions.index', 'admin.action-templates.index', 'admin.events.index',
+                    'admin.professions.index', 'admin.courses.index', 'admin.questions.index', 'admin.action-templates.index', 'admin.events.index', 'admin.assessments.index',
                     'assessor.submissions.index', 'assessor.reviews.index', 'assessor.evaluations.index', 'assessor.publications.index',
                 ], true)) {
                     $this->assertNotNull($item['url']);

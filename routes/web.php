@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\AcademicRecordController;
 use App\Http\Controllers\Web\Admin\ActionPlanTemplateController as AdminActionPlanTemplateController;
 use App\Http\Controllers\Web\Admin\AssessmentQuestionController;
+use App\Http\Controllers\Web\Admin\AssessmentResultController as AdminAssessmentResultController;
 use App\Http\Controllers\Web\Admin\CareerEventController as AdminCareerEventController;
 use App\Http\Controllers\Web\Admin\CareerPathController;
 use App\Http\Controllers\Web\Admin\CourseController as AdminCourseController;
@@ -100,6 +101,11 @@ Route::middleware(['auth:web', 'role:mahasiswa'])->group(function () {
 Route::prefix('admin')->name('admin.')->middleware(['auth:web', 'role:admin'])->group(function () {
     Route::prefix('assessment')->group(function () {
         Route::resource('questions', AssessmentQuestionController::class)->only(['index', 'create', 'show', 'edit'])->whereNumber('question');
+
+        Route::prefix('results')->name('assessments.')->group(function () {
+            Route::get('/', [AdminAssessmentResultController::class, 'index'])->name('index');
+            Route::get('{result}', [AdminAssessmentResultController::class, 'show'])->whereNumber('result')->name('show');
+        });
     });
 
     Route::get('professions/{profession}/illustration', [ProfessionController::class, 'illustration'])->whereNumber('profession')->name('professions.illustration');

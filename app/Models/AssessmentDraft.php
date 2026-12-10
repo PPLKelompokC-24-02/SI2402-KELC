@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -96,6 +97,18 @@ class AssessmentDraft extends Model
         return $this->evaluations()
             ->where('submission_version', $version)
             ->first();
+    }
+
+    public function scopePublishedWithEvaluation(Builder $query): Builder
+    {
+        return $query
+            ->where('status', self::STATUS_PUBLISHED)
+            ->whereNotNull('published_at')
+            ->whereHas('evaluations', function (Builder $evaluationQuery): void {
+                $evaluationQuery
+                    ->whereColumn('assessment_evaluations.submission_version', 'assessment_drafts.version')
+                    ->whereNotNull('assessment_evaluations.published_at');
+            });
     }
 
     public function publishedEvaluation(): ?AssessmentEvaluation
