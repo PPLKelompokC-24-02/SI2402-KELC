@@ -58,7 +58,7 @@
                         </div>
                         <div class="progress-stat-sep" aria-hidden="true"></div>
                         <div class="progress-stat-item">
-                            <span class="progress-stat-num">{{ $totalItems }}</span>
+                            <span class="progress-stat-num progress-stat-num--total">{{ $totalItems }}</span>
                             <span class="progress-stat-label">Total</span>
                         </div>
                     </div>
@@ -184,7 +184,7 @@
                 <h3 class="progress-sidebar-title">Ringkasan Progres</h3>
                 <ul class="progress-summary-list" aria-label="Progres per fitur">
                     @foreach ($groups as $group)
-                        <li class="progress-summary-item">
+                        <li class="progress-summary-item" data-group-key="{{ $group['key'] }}">
                             <span class="progress-summary-label">{{ $group['label'] }}</span>
                             <div class="progress-summary-right">
                                 <div class="progress-summary-mini-bar" aria-hidden="true">
@@ -219,6 +219,8 @@
     'use strict';
 
     const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+    let pendingUpdates = Promise.resolve();
+    let updateFailed = false;
 
     /**
      * Perbarui ringkasan progres keseluruhan di DOM (AC-07).
@@ -229,6 +231,7 @@
         if (ring) {
             ring.style.setProperty('--pct', data.overall_pct);
             ring.setAttribute('aria-valuenow', data.overall_pct);
+            ring.setAttribute('aria-label', 'Progres keseluruhan ' + data.overall_pct + '%');
             const pctEl = ring.querySelector('.progress-ring-pct');
             if (pctEl) pctEl.textContent = data.overall_pct + '%';
         }
@@ -237,6 +240,15 @@
         const pendingEl = document.querySelector('.progress-stat-num--pending');
         if (doneEl)    doneEl.textContent    = data.completed_items;
         if (pendingEl) pendingEl.textContent = data.pending_items;
+        const totalEl = document.querySelector('.progress-stat-num--total');
+        if (totalEl) totalEl.textContent = data.total_items;
+        const caption = document.querySelector('.progress-overall-caption');
+        if (caption) {
+            caption.textContent = data.overall_pct === 100
+                ? '🎉 Semua aktivitas sudah selesai!'
+                : data.overall_pct > 0 ? 'Terus lengkapi aktivitasmu.' : 'Mulai tandai aktivitas yang sudah kamu kerjakan.';
+            caption.style.color = data.overall_pct === 100 ? '#2a7a4f' : '';
+        }
     }
 
     /**
@@ -248,7 +260,10 @@
 
         // Hitung ulang count
         const countEl = groupEl.querySelector('.progress-group-count');
-        if (countEl) countEl.textContent = data.group_completed + '/' + data.group_total;
+        if (countEl) {
+            countEl.textContent = data.group_completed + '/' + data.group_total;
+            countEl.setAttribute('aria-label', data.group_completed + ' dari ' + data.group_total + ' selesai');
+        }
 
         // Progress bar
         const barFill = groupEl.querySelector('.progress-group-bar-fill');
@@ -256,7 +271,10 @@
 
         // Persentase text
         const pctEl = groupEl.querySelector('.progress-group-pct');
-        if (pctEl) pctEl.textContent = data.group_pct + '%';
+        if (pctEl) {
+            pctEl.textContent = data.group_pct + '%';
+            pctEl.setAttribute('aria-label', 'Progres kelompok ' + data.group_pct + '%');
+        }
 
         // Status badge
         const statusEl = groupEl.querySelector('.progress-group-status');
@@ -269,8 +287,9 @@
         }
 
         // Ringkasan sidebar per fitur
-        const summaryItem = document.querySelector('.progress-summary-list')
-            ?.querySelector('[data-group-key="' + data.group_key + '"]');
+        const summaryItem = document.querySelector(
+            '.progress-summary-item[data-group-key="' + CSS.escape(data.group_key) + '"]'
+        );
         if (summaryItem) {
             const summaryFill = summaryItem.querySelector('.progress-summary-mini-fill');
             const summaryPct  = summaryItem.querySelector('.progress-summary-pct');
@@ -319,44 +338,43 @@
         const itemId  = form.dataset.itemId;
         const btn     = form.querySelector('.progress-checkbox');
 
-        // Optimistic UI
+        if (btn.disabled || updateFailed) return;
         btn.disabled = true;
 
-        fetch(form.action, {
-            method: 'POST',
-            headers: {
-                'X-CSRF-TOKEN': csrfToken,
-                'Accept':       'application/json',
-                'X-Requested-With': 'XMLHttpRequest',
-            },
-            credentials: 'same-origin',
+        // Proses perubahan berurutan agar respons lama tidak menimpa ringkasan terbaru.
+        pendingUpdates = pendingUpdates.then(function () {
+            if (updateFailed) return;
+            return fetch(form.action, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': csrfToken,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            });
         })
         .then(function (res) {
+            if (updateFailed) return;
             if (!res.ok) throw new Error('HTTP ' + res.status);
             return res.json();
         })
         .then(function (data) {
+            if (updateFailed) return;
             updateItemRow(itemId, data.is_completed);
             updateOverall(data);
             updateGroup(data);
         })
         .catch(function () {
-            // Jika gagal, lakukan submit biasa agar tidak kehilangan perubahan
-            form.removeEventListener('submit', arguments.callee);
-            form.submit();
+            // Toggle mungkin sudah tersimpan. Muat ulang keadaan database tanpa mengirim toggle kedua.
+            updateFailed = true;
+            window.location.reload();
         })
         .finally(function () {
             btn.disabled = false;
         });
     });
 
-    // Pasang data-group-key pada elemen ringkasan sidebar agar dapat di-update
-    document.querySelectorAll('.progress-summary-list li').forEach(function (li, idx) {
-        const groups = document.querySelectorAll('[data-group-key]');
-        if (groups[idx]) {
-            li.dataset.groupKey = groups[idx].dataset.groupKey;
-        }
-    });
 })();
 </script>
 @endsection

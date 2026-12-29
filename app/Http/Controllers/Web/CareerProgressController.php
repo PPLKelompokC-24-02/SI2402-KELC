@@ -128,6 +128,7 @@ class CareerProgressController extends Controller
         $totalItems     = ProgressChecklistItem::active()->count();
         $completedItems = StudentProgressCheck::where('user_id', $user->id)
             ->where('is_completed', true)
+            ->whereHas('checklistItem', fn ($query) => $query->active())
             ->count();
 
         $overallPct = $totalItems > 0
