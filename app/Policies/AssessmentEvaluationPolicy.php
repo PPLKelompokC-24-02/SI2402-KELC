@@ -34,6 +34,10 @@ class AssessmentEvaluationPolicy
             return true;
         }
 
+        if ($user->hasRole(Role::ADMIN)) {
+            return $submission->isPublished() && $evaluation->isPublished();
+        }
+
         return false;
     }
 }

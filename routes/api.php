@@ -3,6 +3,7 @@
 use App\Http\Controllers\ActionPlanTemplateController;
 use App\Http\Controllers\Admin\ActionPlanTemplateController as AdminActionPlanTemplateController;
 use App\Http\Controllers\Admin\AssessmentQuestionController;
+use App\Http\Controllers\Admin\AssessmentResultController;
 use App\Http\Controllers\Admin\MasterDataController;
 use App\Http\Controllers\Admin\ProfessionController as AdminProfessionController;
 use App\Http\Controllers\Admin\UserRoleController;
@@ -41,6 +42,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::prefix('assessment')->name('api.admin.assessment.')->middleware(EnsureFrontendRequestsAreStateful::class)->group(function () {
             Route::apiResource('questions', AssessmentQuestionController::class)->whereNumber('question');
             Route::get('categories', [AssessmentQuestionController::class, 'categories'])->name('categories');
+            Route::get('results', [AssessmentResultController::class, 'index'])->name('results.index');
+            Route::get('results/{result}', [AssessmentResultController::class, 'show'])->whereNumber('result')->name('results.show');
         });
 
         Route::apiResource('professions', AdminProfessionController::class)->whereNumber('profession');
