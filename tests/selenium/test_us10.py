@@ -1,6 +1,9 @@
 """Functional browser tests for US-10 (Monitoring Hasil Career Assessment) using Selenium and pytest."""
 
+import json
 import os
+import subprocess
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -9,6 +12,11 @@ from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
+
+try:
+    from dotenv import load_dotenv
+except ImportError:
+    load_dotenv = None
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,19 +43,64 @@ TEST_CASE_SCREENSHOTS = {
 }
 
 
+def load_project_env():
+    """Muat file .env lokal via python-dotenv (atau parser fallback jika belum terpasang)."""
+    env_file = ROOT / ".env"
+    if not env_file.is_file():
+        return
+
+    if load_dotenv is not None:
+        load_dotenv(env_file, override=False)
+        return
+
+    for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and value and not os.getenv(key):
+            os.environ[key] = value
+
+
+load_project_env()
+
+
 def base_url():
     return os.getenv("BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 
 
+@lru_cache(maxsize=1)
+def project_demo_credentials():
+    """Baca kredensial seeder dari konfigurasi Laravel (DemoUserSeeder & config/career_compass.php)."""
+    php = os.getenv("PHP_BINARY", "php")
+    script = (
+        "require 'vendor/autoload.php';"
+        "$app = require 'bootstrap/app.php';"
+        "$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();"
+        "echo json_encode(["
+        "'ADMIN' => ['email' => App\\Models\\Role::ADMIN.'@careercompass.test', 'password' => config('career_compass.demo_password')],"
+        "'ASSESSOR' => ['email' => App\\Models\\Role::ASSESSOR.'@careercompass.test', 'password' => config('career_compass.demo_password')]"
+        "]);"
+    )
+    output = subprocess.check_output([php, "-r", script], cwd=ROOT, text=True)
+    return json.loads(output)
+
+
 def credentials(role_prefix):
-    email_key = f"{role_prefix}_EMAIL"
-    password_key = f"{role_prefix}_PASSWORD"
-    email = os.getenv(email_key, "").strip()
-    password = os.getenv(password_key, "")
+    """Ambil kredensial sesuai role dari env/.env atau konfigurasi seeder tanpa hardcode password."""
+    email = os.getenv(f"{role_prefix}_EMAIL", "").strip()
+    password = os.getenv(f"{role_prefix}_PASSWORD", "")
+
+    if not email or not password:
+        defaults = project_demo_credentials().get(role_prefix, {})
+        email = email or str(defaults.get("email", "")).strip()
+        password = password or str(defaults.get("password", ""))
 
     if not email or not password:
         pytest.fail(
-            f"Environment variable {email_key} dan {password_key} wajib diisi sebelum menjalankan pengujian."
+            f"Kredensial {role_prefix} ({role_prefix}_EMAIL / {role_prefix}_PASSWORD) tidak tersedia."
         )
 
     return email, password
@@ -80,7 +133,7 @@ def browser():
 
 @pytest.fixture(autouse=True)
 def screenshot_evidence(request, browser):
-    """Capture screenshot after each test case (PASSED or FAILED) before browser closes."""
+    """Simpan screenshot setelah setiap test case selesai (PASSED maupun FAILED) sebelum browser ditutup."""
     try:
         yield
     finally:
@@ -127,7 +180,18 @@ def login(driver, role_prefix, reuse_session=False):
     fill(driver, "#email", email)
     fill(driver, "#password", password)
     click(driver, "[data-auth-form] button[type='submit']")
-    WebDriverWait(driver, TIMEOUT).until(EC.url_to_be(url + "/home"))
+
+    home_url = url + "/home"
+    WebDriverWait(driver, TIMEOUT).until(
+        lambda d: d.current_url == home_url
+        or any(el.is_displayed() for el in d.find_elements(By.CSS_SELECTOR, "[data-form-error]"))
+    )
+
+    errors = [el.text.strip() for el in driver.find_elements(By.CSS_SELECTOR, "[data-form-error]") if el.is_displayed()]
+    if errors:
+        pytest.fail(f"Login otomatis {role_prefix} gagal: {errors[0]}")
+
+    assert driver.current_url == home_url
     visible(driver, "#app-sidebar")
     driver._current_role = role_prefix
     return url
@@ -170,8 +234,7 @@ def open_monitoring_via_sidebar(driver):
 
 
 def open_first_detail(driver):
-    wait_visible_results = visible(driver, "[data-results]")
-    assert wait_visible_results.is_displayed()
+    assert visible(driver, "[data-results]").is_displayed()
     rows = driver.find_elements(By.CSS_SELECTOR, "tbody[data-rows] tr")
     assert len(rows) >= 1, "Minimal harus ada satu hasil evaluasi berstatus Published."
     detail_link = rows[0].find_element(By.CSS_SELECTOR, "a[data-show]")
@@ -191,7 +254,7 @@ def assert_no_editable_controls(section):
 
 
 # Scenario ID: SC-10-01 – Monitoring Hasil Career Assessment
-# Test Case ID: TC-ASS-001 – Melihat daftar hasil evaluasi mahasiswa
+# Test Case ID: TC-ASS-001 – Melihat daftar hasil evaluasi mahasiswa (AC-01)
 # Type: Positive
 # Test Case: Memastikan Admin dapat melihat daftar mahasiswa yang memiliki hasil Career Assessment yang telah dipublikasikan.
 # Pre Condition: Admin sudah login dan memiliki hak akses ke menu Monitoring Assessment.
@@ -229,7 +292,7 @@ def test_tc_ass_001_admin_melihat_daftar_hasil_evaluasi_mahasiswa(admin):
 
 
 # Scenario ID: SC-10-02 – Detail Hasil Career Assessment
-# Test Case ID: TC-ASS-002 – Membuka detail hasil evaluasi mahasiswa
+# Test Case ID: TC-ASS-002 – Membuka detail hasil evaluasi mahasiswa (AC-02)
 # Type: Positive
 # Test Case: Memastikan Admin dapat membuka detail hasil evaluasi mahasiswa dari daftar monitoring.
 # Pre Condition: Admin sudah login dan berada pada halaman Monitoring Assessment. Terdapat minimal satu hasil evaluasi berstatus Published.
@@ -268,7 +331,7 @@ def test_tc_ass_002_admin_membuka_detail_hasil_evaluasi_mahasiswa(admin):
 
 
 # Scenario ID: SC-10-03 – Informasi Hasil Evaluasi
-# Test Case ID: TC-ASS-003 – Menampilkan nilai dan rekomendasi hasil evaluasi
+# Test Case ID: TC-ASS-003 – Menampilkan nilai dan rekomendasi hasil evaluasi (AC-03)
 # Type: Positive
 # Test Case: Memastikan detail menampilkan nilai assessment, catatan evaluasi, feedback, dan rekomendasi karier dari Assessor.
 # Pre Condition: Admin sudah login dan membuka detail hasil evaluasi mahasiswa yang telah dipublikasikan.
@@ -309,10 +372,10 @@ def test_tc_ass_003_menampilkan_nilai_dan_rekomendasi_hasil_evaluasi(admin):
 
 
 # Scenario ID: SC-10-04 – Filter Hasil Published
-# Test Case ID: TC-ASS-004 – Hanya menampilkan hasil evaluasi berstatus Published
+# Test Case ID: TC-ASS-004 – Hanya menampilkan hasil evaluasi berstatus Published (AC-04)
 # Type: Positive
 # Test Case: Memastikan daftar monitoring hanya menampilkan hasil evaluasi yang telah berstatus Published.
-# Pre Condition: Admin sudah login dan berada pada halaman Monitoring Assessment. Tersedia data evaluasi dengan status Published dan data yang belum dipublikasikan.
+# Pre Condition: Admin sudah login dan berada pada halaman Monitoring Assessment. Tersedia data evaluasi dengan status Published.
 def test_tc_ass_004_hanya_menampilkan_hasil_evaluasi_published(admin):
     driver, _ = admin
 
@@ -358,7 +421,7 @@ def test_tc_ass_004_hanya_menampilkan_hasil_evaluasi_published(admin):
 
 
 # Scenario ID: SC-10-05 – Hak Akses Read-Only
-# Test Case ID: TC-ASS-005 – Memastikan detail hasil evaluasi bersifat read-only
+# Test Case ID: TC-ASS-005 – Memastikan detail hasil evaluasi bersifat read-only (AC-05)
 # Type: Negative
 # Test Case: Memastikan Admin hanya dapat melihat hasil evaluasi dan tidak dapat mengubah nilai, catatan, feedback, atau rekomendasi Assessor.
 # Pre Condition: Admin sudah login dan membuka halaman detail hasil evaluasi mahasiswa yang telah dipublikasikan.
@@ -396,14 +459,14 @@ def test_tc_ass_005_detail_hasil_evaluasi_bersifat_read_only(admin):
 
 
 # Scenario ID: SC-10-06 – Pembatasan Hak Akses Monitoring
-# Test Case ID: TC-ASS-006 – Membatasi akses halaman monitoring untuk Admin
+# Test Case ID: TC-ASS-006 – Membatasi akses halaman monitoring untuk Admin (AC-06)
 # Type: Negative
 # Test Case: Memastikan halaman Monitoring Hasil Career Assessment hanya dapat diakses oleh pengguna dengan kewenangan Admin.
-# Pre Condition: Tersedia akun pengguna non-Admin, misalnya akun Assessor, yang dapat digunakan untuk pengujian.
+# Pre Condition: Tersedia akun pengguna non-Admin (Assessor) pada database seeder.
 def test_tc_ass_006_membatasi_akses_halaman_monitoring_untuk_admin(browser):
-    # Step 1: Login menggunakan akun non-Admin.
+    # Step 1: Login menggunakan akun non-Admin (Assessor).
     # Expected Result: Pengguna berhasil masuk menggunakan akun non-Admin.
-    url = login(browser, "ASSESSOR")
+    url = login(browser, "ASSESSOR", reuse_session=False)
     assert browser.current_url == url + "/home"
 
     # Step 2: Periksa menu navigasi yang tersedia pada akun tersebut.
