@@ -337,14 +337,35 @@ class AssessorEvaluationWebTest extends ApiTestCase
 
         $this->actingAs($student, 'web')->get(route('assessment.fill'))
             ->assertOk()
+            ->assertSee('Revision Required')
             ->assertSee('Mohon perbarui nilai mata kuliah Manajemen Basis Data dan tambahkan mata kuliah semester 5.');
 
         $this->actingAs($student, 'web')->get(route('academic.index'))
             ->assertOk()
             ->assertSee('Mohon perbarui nilai mata kuliah Manajemen Basis Data dan tambahkan mata kuliah semester 5.');
 
-        // Mahasiswa memperbaiki data akademik
+        // Mahasiswa memperbaiki jawaban Career Assessment saat status REVISION_REQUIRED
+        $firstQuestion = AssessmentQuestion::with('options')->where('is_active', true)->orderBy('code')->orderBy('id')->firstOrFail();
+        $newOption = $firstQuestion->options->last();
+        $this->actingAs($student, 'web')->putJson(route('assessment.drafts.answers.upsert', $submission), [
+            'assessment_question_id' => $firstQuestion->id,
+            'assessment_option_id' => $newOption->id,
+        ])->assertOk();
+
+        // Mahasiswa memperbarui data mata kuliah lama dan menambah mata kuliah baru
+        $existingRecord = StudentAcademicRecord::where('user_id', $student->id)->firstOrFail();
+        $this->actingAs($student, 'web')->put(route('academic.update', $existingRecord), [
+            'entry_mode' => 'manual',
+            'semester' => 4,
+            'academic_term' => '2025/2026 Genap',
+            'course_code' => 'SI305',
+            'course_name' => 'Manajemen Basis Data Terapan',
+            'sks' => 3,
+            'grade' => 'AB',
+        ])->assertRedirect(route('academic.index'));
+
         $this->actingAs($student, 'web')->post(route('academic.store'), [
+            'entry_mode' => 'manual',
             'semester' => 5,
             'academic_term' => '2026/2027 Ganjil',
             'course_code' => 'SI409',
@@ -362,11 +383,100 @@ class AssessorEvaluationWebTest extends ApiTestCase
         $this->assertSame(2, $submission->version);
         $this->assertSame($assessor->id, $submission->assessor_id);
 
-        // Versi baru belum dinilai oleh Assessor (terpisah dari versi sebelumnya)
+        // Versi baru belum dinilai oleh Assessor dan memuat snapshot jawaban + KHS yang sudah diperbaiki
         $this->actingAs($assessor, 'web')->get(route('assessor.submissions.show', $submission))
             ->assertOk()
             ->assertSee('VERSI 2')
             ->assertSee('Belum Dinilai')
-            ->assertSee('Business Intelligence');
+            ->assertSee('Manajemen Basis Data Terapan')
+            ->assertSee('Business Intelligence')
+            ->assertSee($newOption->label);
+    }
+
+    /**
+     * US-06 filter daftar & US-07 isolasi evaluasi per versi pengajuan serta AC-08 saat REVISION_REQUIRED.
+     */
+    public function test_us06_list_filters_and_us07_evaluation_version_isolation(): void
+    {
+        $assessor = $this->user('assessor');
+        $student1 = $this->user('mahasiswa');
+        $student2 = $this->createUserWithRole(Role::MAHASISWA, 'mhs.filter@careercompass.test', [
+            'name' => 'Rani Filter',
+            'nim' => '1202230099',
+        ]);
+
+        $sub1 = $this->prepareAndSubmitForStudent($student1, $assessor);
+        $sub2 = $this->prepareAndSubmitForStudent($student2, $assessor);
+
+        // Evaluasi versi 1 untuk student1 lalu minta revisi
+        $this->actingAs($assessor, 'web')->put(route('assessor.submissions.evaluation.update', $sub1), [
+            'score' => 75,
+            'evaluation_notes' => 'Catatan versi 1 sebelum revisi.',
+            'feedback' => 'Feedback versi 1.',
+            'career_recommendation' => 'Rekomendasi versi 1.',
+        ])->assertRedirect(route('assessor.submissions.show', $sub1));
+
+        $this->actingAs($assessor, 'web')->post(route('assessor.submissions.revision.store', $sub1), [
+            'revision_notes' => 'Lengkapi KHS semester terbaru.',
+        ])->assertRedirect(route('assessor.submissions.show', $sub1));
+
+        // AC-08: Evaluasi internal v1 tetap tidak tampil ke mahasiswa meskipun status REVISION_REQUIRED
+        $this->actingAs($student1, 'web')->get(route('assessment.index'))
+            ->assertOk()
+            ->assertSee('Lengkapi KHS semester terbaru.')
+            ->assertDontSee('Catatan versi 1 sebelum revisi.')
+            ->assertDontSee('Feedback versi 1.')
+            ->assertDontSee('Rekomendasi versi 1.');
+
+        // Filter daftar Assessor berdasarkan status, grade, dan keyword pencarian
+        $this->actingAs($assessor, 'web')->get(route('assessor.submissions.index', ['status' => 'REVISION_REQUIRED']))
+            ->assertOk()
+            ->assertSee($student1->name)
+            ->assertDontSee('Rani Filter');
+
+        $this->actingAs($assessor, 'web')->get(route('assessor.submissions.index', ['grade' => 'ungraded']))
+            ->assertOk()
+            ->assertSee('Rani Filter')
+            ->assertDontSee($student1->name);
+
+        $this->actingAs($assessor, 'web')->get(route('assessor.submissions.index', ['grade' => 'graded']))
+            ->assertOk()
+            ->assertSee($student1->name)
+            ->assertDontSee('Rani Filter');
+
+        $this->actingAs($assessor, 'web')->get(route('assessor.submissions.index', ['q' => '1202230099']))
+            ->assertOk()
+            ->assertSee('Rani Filter')
+            ->assertDontSee($student1->name);
+
+        // Student1 mengajukan ulang -> versi 2
+        $this->actingAs($student1, 'web')->post(route('assessment.submit'))
+            ->assertRedirect(route('assessment.index'));
+
+        $sub1->refresh();
+        $this->assertSame(2, $sub1->version);
+        $this->assertSame('Belum Dinilai', $sub1->scoreStatusLabel());
+
+        // Assessor menyimpan evaluasi baru untuk versi 2; evaluasi versi 1 tidak tertimpa
+        $this->actingAs($assessor, 'web')->put(route('assessor.submissions.evaluation.update', $sub1), [
+            'score' => 92,
+            'evaluation_notes' => 'Catatan versi 2 setelah revisi.',
+            'feedback' => 'Feedback versi 2.',
+            'career_recommendation' => 'Rekomendasi versi 2.',
+        ])->assertRedirect(route('assessor.submissions.show', $sub1));
+
+        $this->assertDatabaseHas('assessment_evaluations', [
+            'assessment_draft_id' => $sub1->id,
+            'submission_version' => 1,
+            'score' => 75,
+            'evaluation_notes' => 'Catatan versi 1 sebelum revisi.',
+        ]);
+
+        $this->assertDatabaseHas('assessment_evaluations', [
+            'assessment_draft_id' => $sub1->id,
+            'submission_version' => 2,
+            'score' => 92,
+            'evaluation_notes' => 'Catatan versi 2 setelah revisi.',
+        ]);
     }
 }

@@ -55,9 +55,26 @@
                 Pilih jawaban yang paling menggambarkan kecenderunganmu pada setiap pernyataan. Jawaban otomatis disimpan ke draft.
             </p>
             @if ($totalQuestions > 0)
+                @php
+                    $statusText = match ($draft?->status) {
+                        \App\Models\AssessmentDraft::STATUS_REVISION_REQUIRED => 'Revision Required',
+                        \App\Models\AssessmentDraft::STATUS_UNDER_REVIEW => 'Under Review',
+                        \App\Models\AssessmentDraft::STATUS_PUBLISHED => 'Published',
+                        \App\Models\AssessmentDraft::STATUS_DRAFT => 'Draft',
+                        default => 'Draft',
+                    };
+                    $statusPillClass = match ($draft?->status) {
+                        \App\Models\AssessmentDraft::STATUS_REVISION_REQUIRED => 'sa-status-pill--revision',
+                        \App\Models\AssessmentDraft::STATUS_UNDER_REVIEW => 'sa-status-pill--review',
+                        \App\Models\AssessmentDraft::STATUS_PUBLISHED => 'sa-status-pill--saved',
+                        default => 'sa-status-pill--draft',
+                    };
+                @endphp
                 <div class="sa-header-meta">
                     <span class="sa-meta-pill">{{ $totalQuestions }} Pertanyaan</span>
-                    <span class="sa-status-pill sa-status-pill--draft">Draft</span>
+                    <span class="sa-status-pill {{ $statusPillClass }}">
+                        {{ $statusText }}
+                    </span>
                 </div>
             @endif
         </div>
