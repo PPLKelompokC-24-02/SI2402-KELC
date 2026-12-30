@@ -1,10 +1,13 @@
-"""Functional browser tests for US-10 (Monitoring Hasil Career Assessment) using Selenium and pytest."""
+"""Functional browser tests for US-10 (Admin Monitoring Career Assessment) using an isolated, seeded SQLite database."""
 
-import json
+import base64
 import os
+import secrets
+import socket
 import subprocess
-from functools import lru_cache
 from pathlib import Path
+from urllib.error import URLError
+from urllib.request import urlopen
 
 import pytest
 from selenium import webdriver
@@ -13,16 +16,28 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
-try:
-    from dotenv import load_dotenv
-except ImportError:
-    load_dotenv = None
-
 
 ROOT = Path(__file__).resolve().parents[2]
 SCREENSHOT_DIR = Path(__file__).resolve().parent / "screenshots"
 MONITORING_PATH = "/admin/assessment/results"
 TIMEOUT = 20
+
+ADMIN_EMAIL = "admin@careercompass.test"
+ASSESSOR_EMAIL = "assessor@careercompass.test"
+PUBLISHED_STUDENT_NAME = "Mahasiswa Demo"
+PUBLISHED_STUDENT_EMAIL = "mahasiswa@careercompass.test"
+ASSESSOR_NAME = "Assessor Career Compass"
+
+SCORE_TEXT = "88.5"
+EVALUATION = "Mahasiswa menunjukkan kemampuan analisis kebutuhan bisnis dan pemodelan sistem yang sangat baik."
+FEEDBACK = "Pertahankan performa akademik dan perbanyak portofolio proyek analisis data."
+RECOMMENDATION = "Direkomendasikan meniti karier sebagai Data Analyst atau Business Analyst."
+RECOMMENDED_CATEGORY = "Data & Analytics"
+RECOMMENDED_PROFESSION = "Data Analyst"
+
+DRAFT_STUDENT = ("Rina Draft", "rina.draft@careercompass.test")
+UNDER_REVIEW_STUDENT = ("Budi Review", "budi.review@careercompass.test")
+REVISION_STUDENT = ("Sari Revisi", "sari.revisi@careercompass.test")
 
 NON_PUBLISHED_LABELS = (
     "DRAFT",
@@ -43,71 +58,80 @@ TEST_CASE_SCREENSHOTS = {
 }
 
 
-def load_project_env():
-    """Muat file .env lokal via python-dotenv (atau parser fallback jika belum terpasang)."""
-    env_file = ROOT / ".env"
-    if not env_file.is_file():
-        return
+@pytest.fixture
+def application(tmp_path):
+    """Siapkan database SQLite sementara, jalankan migrasi & seeder, lalu nyalakan server Laravel sementara."""
+    database = tmp_path / "assessment.sqlite"
+    database.touch()
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
 
-    if load_dotenv is not None:
-        load_dotenv(env_file, override=False)
-        return
-
-    for raw_line in env_file.read_text(encoding="utf-8").splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("#") or "=" not in line:
-            continue
-        key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        if key and value and not os.getenv(key):
-            os.environ[key] = value
-
-
-load_project_env()
-
-
-def base_url():
-    return os.getenv("BASE_URL", "http://127.0.0.1:8000").rstrip("/")
-
-
-@lru_cache(maxsize=1)
-def project_demo_credentials():
-    """Baca kredensial seeder dari konfigurasi Laravel (DemoUserSeeder & config/career_compass.php)."""
+    url = f"http://127.0.0.1:{port}"
+    password = f"Test-{secrets.token_hex(10)}!"
+    env = {
+        **os.environ,
+        "APP_ENV": "local",
+        "APP_URL": url,
+        "APP_KEY": "base64:" + base64.b64encode(os.urandom(32)).decode(),
+        "APP_CONFIG_CACHE": str(tmp_path / "config.php"),
+        "APP_ROUTES_CACHE": str(tmp_path / "routes.php"),
+        "DB_CONNECTION": "sqlite",
+        "DB_DATABASE": str(database),
+        "DB_URL": "",
+        "SESSION_DRIVER": "database",
+        "CACHE_STORE": "array",
+        "SANCTUM_STATEFUL_DOMAINS": f"127.0.0.1:{port}",
+        "DEMO_USER_PASSWORD": password,
+    }
     php = os.getenv("PHP_BINARY", "php")
-    script = (
-        "require 'vendor/autoload.php';"
-        "$app = require 'bootstrap/app.php';"
-        "$app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();"
-        "echo json_encode(["
-        "'ADMIN' => ['email' => App\\Models\\Role::ADMIN.'@careercompass.test', 'password' => config('career_compass.demo_password')],"
-        "'ASSESSOR' => ['email' => App\\Models\\Role::ASSESSOR.'@careercompass.test', 'password' => config('career_compass.demo_password')]"
-        "]);"
+    subprocess.run(
+        [php, "artisan", "migrate", "--database=sqlite", "--seed", "--no-interaction"],
+        cwd=ROOT,
+        env=env,
+        check=True,
     )
-    output = subprocess.check_output([php, "-r", script], cwd=ROOT, text=True)
-    return json.loads(output)
 
+    def server_ready(server):
+        if server.poll() is not None:
+            pytest.fail(f"Laravel berhenti. Lihat {tmp_path / 'server.log'}")
+        try:
+            with urlopen(url + "/login", timeout=2) as response:
+                return response.status == 200
+        except (URLError, TimeoutError):
+            return False
 
-def credentials(role_prefix):
-    """Ambil kredensial sesuai role dari env/.env atau konfigurasi seeder tanpa hardcode password."""
-    email = os.getenv(f"{role_prefix}_EMAIL", "").strip()
-    password = os.getenv(f"{role_prefix}_PASSWORD", "")
-
-    if not email or not password:
-        defaults = project_demo_credentials().get(role_prefix, {})
-        email = email or str(defaults.get("email", "")).strip()
-        password = password or str(defaults.get("password", ""))
-
-    if not email or not password:
-        pytest.fail(
-            f"Kredensial {role_prefix} ({role_prefix}_EMAIL / {role_prefix}_PASSWORD) tidak tersedia."
+    with (tmp_path / "server.log").open("w", encoding="utf-8") as log:
+        server = subprocess.Popen(
+            [
+                php,
+                "-S",
+                f"127.0.0.1:{port}",
+                str(ROOT / "vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php"),
+            ],
+            cwd=ROOT / "public",
+            env=env,
+            stdout=log,
+            stderr=subprocess.STDOUT,
         )
+        try:
+            WebDriverWait(server, 30, poll_frequency=0.25).until(
+                server_ready,
+                f"Laravel belum siap. Lihat {tmp_path / 'server.log'}",
+            )
+            yield url, password, env, tmp_path
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
 
-    return email, password
 
-
-@pytest.fixture(scope="session")
-def browser():
+@pytest.fixture
+def browser(application, request):
+    """Buka Chrome WebDriver per pengujian, simpan screenshot hasil/kegagalan, lalu tutup browser."""
     options = webdriver.ChromeOptions()
     options.add_argument("--window-size=1440,1000")
 
@@ -117,33 +141,168 @@ def browser():
     if binary := os.getenv("CHROME_BINARY"):
         options.binary_location = binary
 
-    service = (
-        Service(os.environ["CHROMEDRIVER"])
-        if os.getenv("CHROMEDRIVER")
-        else Service()
-    )
-
+    service = Service(os.environ["CHROMEDRIVER"]) if os.getenv("CHROMEDRIVER") else Service()
     driver = webdriver.Chrome(service=service, options=options)
 
     try:
         yield driver
     finally:
-        driver.quit()
-
-
-@pytest.fixture(autouse=True)
-def screenshot_evidence(request, browser):
-    """Simpan screenshot setelah setiap test case selesai (PASSED maupun FAILED) sebelum browser ditutup."""
-    try:
-        yield
-    finally:
         filename = TEST_CASE_SCREENSHOTS.get(request.node.originalname)
         if filename:
             SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
             try:
-                browser.save_screenshot(str(SCREENSHOT_DIR / filename))
+                driver.save_screenshot(str(SCREENSHOT_DIR / filename))
             except Exception:
                 pass
+        driver.quit()
+
+
+def prepare_assessment_data(application, include_unpublished=False):
+    """Siapkan data evaluasi Published (dan non-Published jika diperlukan) pada SQLite sementara."""
+    _, password, env, directory = application
+    script = directory / "prepare-us10-data.php"
+    script.write_text(
+        r"""<?php
+use App\Models\AssessmentDraft;
+use App\Models\AssessmentQuestion;
+use App\Models\Profession;
+use App\Models\Role;
+use App\Models\StudentAcademicRecord;
+use App\Models\User;
+use App\Services\PublishAssessmentResult;
+use App\Services\SubmitAssessmentSubmission;
+use Illuminate\Contracts\Console\Kernel;
+
+require getcwd().'/vendor/autoload.php';
+$app = require getcwd().'/bootstrap/app.php';
+$app->make(Kernel::class)->bootstrap();
+
+$questions = AssessmentQuestion::with('options')->where('is_active', true)->orderBy('id')->get();
+if ($questions->count() < 2) {
+    throw new RuntimeException('Bank soal assessment belum lengkap.');
+}
+
+$submitStudent = function (User $student) use ($app, $questions): AssessmentDraft {
+    $draft = $student->assessmentDrafts()->create();
+    foreach ($questions as $question) {
+        $draft->answers()->create([
+            'assessment_question_id' => $question->id,
+            'assessment_option_id' => $question->options->firstOrFail()->id,
+        ]);
+    }
+
+    StudentAcademicRecord::create([
+        'user_id' => $student->id,
+        'semester' => 3,
+        'academic_term' => '2025/2026 Ganjil',
+        'course_code' => 'SI301',
+        'course_name' => 'Analisis Sistem Informasi',
+        'sks' => 3,
+        'grade' => 'A',
+    ]);
+
+    return $app->make(SubmitAssessmentSubmission::class)->submit($student);
+};
+
+// 1. Hasil evaluasi berstatus Published menggunakan mahasiswa demo seeder
+$student = User::where('email', 'mahasiswa@careercompass.test')->firstOrFail();
+$submission = $submitStudent($student);
+$assessor = $submission->assessor;
+$profession = Profession::where('name', 'Data Analyst')->firstOrFail();
+
+$submission->evaluations()->create([
+    'submission_version' => $submission->version,
+    'assessor_id' => $assessor->id,
+    'score' => (float) $argv[1],
+    'evaluation_notes' => $argv[2],
+    'feedback' => $argv[3],
+    'career_recommendation' => $argv[4],
+    'recommended_career_category_id' => $profession->career_category_id,
+    'recommended_profession_id' => $profession->id,
+    'evaluated_at' => now(),
+]);
+$app->make(PublishAssessmentResult::class)->publish($submission, $assessor);
+
+// 2. Data non-Published (DRAFT, UNDER_REVIEW, REVISION_REQUIRED) untuk menguji filter AC-04
+if (($argv[5] ?? '0') === '1') {
+    $mahasiswaRole = Role::where('name', Role::MAHASISWA)->firstOrFail();
+    $password = config('career_compass.demo_password');
+
+    $createStudent = function (string $name, string $email) use ($mahasiswaRole, $password): User {
+        $user = new User([
+            'name' => $name,
+            'email' => $email,
+            'password' => $password,
+        ]);
+        $user->role()->associate($mahasiswaRole);
+        $user->save();
+
+        return $user;
+    };
+
+    // Status DRAFT
+    $draftStudent = $createStudent($argv[6], $argv[7]);
+    $draftOnly = $draftStudent->assessmentDrafts()->create();
+    $draftOnly->answers()->create([
+        'assessment_question_id' => $questions->first()->id,
+        'assessment_option_id' => $questions->first()->options->firstOrFail()->id,
+    ]);
+
+    // Status UNDER_REVIEW dengan evaluasi internal yang belum dipublikasikan
+    $reviewStudent = $createStudent($argv[8], $argv[9]);
+    $reviewSubmission = $submitStudent($reviewStudent);
+    $reviewSubmission->evaluations()->create([
+        'submission_version' => $reviewSubmission->version,
+        'assessor_id' => $reviewSubmission->assessor_id,
+        'score' => 72,
+        'evaluation_notes' => 'Evaluasi internal yang belum dipublikasikan.',
+        'feedback' => 'Feedback internal belum terbit.',
+        'career_recommendation' => 'Rekomendasi internal belum terbit.',
+        'evaluated_at' => now(),
+    ]);
+
+    // Status REVISION_REQUIRED
+    $revisionStudent = $createStudent($argv[10], $argv[11]);
+    $revisionSubmission = $submitStudent($revisionStudent);
+    $revisionSubmission->update([
+        'status' => AssessmentDraft::STATUS_REVISION_REQUIRED,
+        'revision_notes' => 'Lengkapi KHS semester 4.',
+    ]);
+}
+""",
+        encoding="utf-8",
+    )
+
+    subprocess.run(
+        [
+            os.getenv("PHP_BINARY", "php"),
+            str(script),
+            SCORE_TEXT,
+            EVALUATION,
+            FEEDBACK,
+            RECOMMENDATION,
+            "1" if include_unpublished else "0",
+            DRAFT_STUDENT[0],
+            DRAFT_STUDENT[1],
+            UNDER_REVIEW_STUDENT[0],
+            UNDER_REVIEW_STUDENT[1],
+            REVISION_STUDENT[0],
+            REVISION_STUDENT[1],
+        ],
+        cwd=ROOT,
+        env=env,
+        check=True,
+    )
+
+
+@pytest.fixture
+def published_assessment(application):
+    prepare_assessment_data(application, include_unpublished=False)
+
+
+@pytest.fixture
+def mixed_assessments(application):
+    prepare_assessment_data(application, include_unpublished=True)
 
 
 def visible(driver, selector):
@@ -165,17 +324,9 @@ def fill(driver, selector, value):
         field.send_keys(value)
 
 
-def login(driver, role_prefix, reuse_session=False):
-    url = base_url()
-    if reuse_session and getattr(driver, "_current_role", None) == role_prefix:
-        driver.get(url + "/home")
-        if driver.current_url == url + "/home":
-            visible(driver, "#app-sidebar")
-            return url
-
-    email, password = credentials(role_prefix)
+def login_as(driver, application, email):
+    url, password, _, _ = application
     driver.delete_all_cookies()
-    driver._current_role = None
     driver.get(url + "/login")
     fill(driver, "#email", email)
     fill(driver, "#password", password)
@@ -189,18 +340,11 @@ def login(driver, role_prefix, reuse_session=False):
 
     errors = [el.text.strip() for el in driver.find_elements(By.CSS_SELECTOR, "[data-form-error]") if el.is_displayed()]
     if errors:
-        pytest.fail(f"Login otomatis {role_prefix} gagal: {errors[0]}")
+        pytest.fail(f"Login otomatis gagal: {errors[0]}")
 
     assert driver.current_url == home_url
     visible(driver, "#app-sidebar")
-    driver._current_role = role_prefix
     return url
-
-
-@pytest.fixture
-def admin(browser):
-    url = login(browser, "ADMIN", reuse_session=True)
-    return browser, url
 
 
 def wait_list(driver):
@@ -242,7 +386,6 @@ def open_first_detail(driver):
     detail_link.click()
     WebDriverWait(driver, TIMEOUT).until(EC.url_to_be(expected_href))
     wait_detail(driver)
-    return rows
 
 
 def assert_no_editable_controls(section):
@@ -258,37 +401,31 @@ def assert_no_editable_controls(section):
 # Type: Positive
 # Test Case: Memastikan Admin dapat melihat daftar mahasiswa yang memiliki hasil Career Assessment yang telah dipublikasikan.
 # Pre Condition: Admin sudah login dan memiliki hak akses ke menu Monitoring Assessment.
-def test_tc_ass_001_admin_melihat_daftar_hasil_evaluasi_mahasiswa(admin):
-    driver, url = admin
-    assert "Monitoring Assessment" in visible(driver, "#app-sidebar").text
+def test_tc_ass_001_admin_melihat_daftar_hasil_evaluasi_mahasiswa(application, published_assessment, browser):
+    url = login_as(browser, application, ADMIN_EMAIL)
+    assert "Monitoring Assessment" in visible(browser, "#app-sidebar").text
 
     # Step 1: Buka menu Monitoring Assessment melalui sidebar Admin.
     # Expected Result: Halaman Monitoring Assessment berhasil dibuka.
-    open_monitoring_via_sidebar(driver)
-    assert driver.current_url.startswith(url + MONITORING_PATH)
-    assert visible(driver, "h1").text.strip() == "Monitoring Hasil Career Assessment"
+    open_monitoring_via_sidebar(browser)
+    assert browser.current_url.startswith(url + MONITORING_PATH)
+    assert visible(browser, "h1").text.strip() == "Monitoring Hasil Career Assessment"
 
     # Step 2: Amati tabel daftar hasil evaluasi mahasiswa.
     # Expected Result: Sistem menampilkan daftar mahasiswa beserta informasi hasil evaluasi yang tersedia dan berstatus Published.
-    assert visible(driver, "[data-results]").is_displayed()
-    assert visible(driver, "table.admin-results-table").is_displayed()
-    rows = driver.find_elements(By.CSS_SELECTOR, "tbody[data-rows] tr")
-    assert len(rows) >= 1, "Tidak ditemukan baris hasil evaluasi berstatus Published pada tabel monitoring."
+    assert visible(browser, "[data-results]").is_displayed()
+    assert visible(browser, "table.admin-results-table").is_displayed()
+    rows = browser.find_elements(By.CSS_SELECTOR, "tbody[data-rows] tr")
+    assert len(rows) == 1
 
     # Step 3: Periksa apakah data mahasiswa dan informasi ringkas tampil pada daftar.
     # Expected Result: Data hasil evaluasi yang dipublikasikan ditampilkan pada daftar monitoring.
-    for row in rows:
-        student_name = row.find_element(By.CSS_SELECTOR, "[data-student-name]").text.strip()
-        student_email = row.find_element(By.CSS_SELECTOR, "[data-student-email]").text.strip()
-        assessor_name = row.find_element(By.CSS_SELECTOR, "[data-assessor-name]").text.strip()
-        published_at = row.find_element(By.CSS_SELECTOR, "[data-published-at]").text.strip()
-        status_text = row.find_element(By.CSS_SELECTOR, "[data-status]").text.strip()
-
-        assert student_name != ""
-        assert "@" in student_email
-        assert assessor_name != ""
-        assert published_at != ""
-        assert status_text == "Published"
+    row = rows[0]
+    assert row.find_element(By.CSS_SELECTOR, "[data-student-name]").text.strip() == PUBLISHED_STUDENT_NAME
+    assert row.find_element(By.CSS_SELECTOR, "[data-student-email]").text.strip() == PUBLISHED_STUDENT_EMAIL
+    assert row.find_element(By.CSS_SELECTOR, "[data-assessor-name]").text.strip() == ASSESSOR_NAME
+    assert row.find_element(By.CSS_SELECTOR, "[data-published-at]").text.strip().endswith("WIB")
+    assert row.find_element(By.CSS_SELECTOR, "[data-status]").text.strip() == "Published"
 
 
 # Scenario ID: SC-10-02 – Detail Hasil Career Assessment
@@ -296,21 +433,21 @@ def test_tc_ass_001_admin_melihat_daftar_hasil_evaluasi_mahasiswa(admin):
 # Type: Positive
 # Test Case: Memastikan Admin dapat membuka detail hasil evaluasi mahasiswa dari daftar monitoring.
 # Pre Condition: Admin sudah login dan berada pada halaman Monitoring Assessment. Terdapat minimal satu hasil evaluasi berstatus Published.
-def test_tc_ass_002_admin_membuka_detail_hasil_evaluasi_mahasiswa(admin):
-    driver, _ = admin
-    open_monitoring_via_sidebar(driver)
-    visible(driver, "[data-results]")
+def test_tc_ass_002_admin_membuka_detail_hasil_evaluasi_mahasiswa(application, published_assessment, browser):
+    login_as(browser, application, ADMIN_EMAIL)
+    open_monitoring_via_sidebar(browser)
+    visible(browser, "[data-results]")
 
-    rows = driver.find_elements(By.CSS_SELECTOR, "tbody[data-rows] tr")
-    assert len(rows) >= 1, "Minimal harus ada satu hasil evaluasi berstatus Published."
+    rows = browser.find_elements(By.CSS_SELECTOR, "tbody[data-rows] tr")
+    assert len(rows) >= 1
 
     # Step 1: Pilih salah satu mahasiswa pada daftar monitoring.
     # Expected Result: Data mahasiswa yang dipilih dapat diidentifikasi.
     first_row = rows[0]
     selected_name = first_row.find_element(By.CSS_SELECTOR, "[data-student-name]").text.strip()
     selected_email = first_row.find_element(By.CSS_SELECTOR, "[data-student-email]").text.strip()
-    assert selected_name != ""
-    assert "@" in selected_email
+    assert selected_name == PUBLISHED_STUDENT_NAME
+    assert selected_email == PUBLISHED_STUDENT_EMAIL
 
     # Step 2: Klik tombol atau tautan Lihat Detail pada baris mahasiswa tersebut.
     # Expected Result: Sistem membuka halaman detail hasil Career Assessment mahasiswa yang dipilih.
@@ -319,15 +456,15 @@ def test_tc_ass_002_admin_membuka_detail_hasil_evaluasi_mahasiswa(admin):
     expected_href = detail_link.get_attribute("href")
     detail_link.click()
 
-    WebDriverWait(driver, TIMEOUT).until(EC.url_to_be(expected_href))
-    assert f"{MONITORING_PATH}/" in driver.current_url
-    wait_detail(driver)
+    WebDriverWait(browser, TIMEOUT).until(EC.url_to_be(expected_href))
+    assert f"{MONITORING_PATH}/" in browser.current_url
+    wait_detail(browser)
 
     # Step 3: Amati halaman detail hasil evaluasi.
     # Expected Result: Detail hasil evaluasi ditampilkan sesuai mahasiswa yang dipilih.
-    assert visible(driver, "h1").text.strip() == "Detail Hasil Career Assessment"
-    assert visible(driver, "[data-detail] [data-student-name]").text.strip() == selected_name
-    assert visible(driver, "[data-detail] [data-student-email]").text.strip() == selected_email
+    assert visible(browser, "h1").text.strip() == "Detail Hasil Career Assessment"
+    assert visible(browser, "[data-detail] [data-student-name]").text.strip() == selected_name
+    assert visible(browser, "[data-detail] [data-student-email]").text.strip() == selected_email
 
 
 # Scenario ID: SC-10-03 – Informasi Hasil Evaluasi
@@ -335,72 +472,72 @@ def test_tc_ass_002_admin_membuka_detail_hasil_evaluasi_mahasiswa(admin):
 # Type: Positive
 # Test Case: Memastikan detail menampilkan nilai assessment, catatan evaluasi, feedback, dan rekomendasi karier dari Assessor.
 # Pre Condition: Admin sudah login dan membuka detail hasil evaluasi mahasiswa yang telah dipublikasikan.
-def test_tc_ass_003_menampilkan_nilai_dan_rekomendasi_hasil_evaluasi(admin):
-    driver, _ = admin
-    open_monitoring_via_sidebar(driver)
-    open_first_detail(driver)
+def test_tc_ass_003_menampilkan_nilai_dan_rekomendasi_hasil_evaluasi(application, published_assessment, browser):
+    login_as(browser, application, ADMIN_EMAIL)
+    open_monitoring_via_sidebar(browser)
+    open_first_detail(browser)
 
     # Step 1: Periksa bagian nilai atau skor Career Assessment.
-    # Expected Result: Sistem menampilkan nilai atau skor assessment mahasiswa.
-    assessment_section = visible(driver, 'section[aria-labelledby="section-assessment-heading"]')
+    # Expected Result: Sistem menampilkan nilai atau skor assessment mahasiswa sesuai data demo.
+    assessment_section = visible(browser, 'section[aria-labelledby="section-assessment-heading"]')
     assert "Hasil Career Assessment" in assessment_section.text
-    score_text = assessment_section.find_element(By.CSS_SELECTOR, "[data-score]").text.strip()
-    assert score_text != "", "Bagian nilai assessment tidak menampilkan nilai atau status penilaian."
+    assert assessment_section.find_element(By.CSS_SELECTOR, "[data-score]").text.strip() == SCORE_TEXT
 
     # Step 2: Periksa bagian catatan evaluasi dan feedback Assessor.
     # Expected Result: Sistem menampilkan catatan evaluasi dan feedback yang diberikan Assessor.
-    evaluation_section = visible(driver, 'section[aria-labelledby="section-evaluation-heading"]')
+    evaluation_section = visible(browser, 'section[aria-labelledby="section-evaluation-heading"]')
     assert "Catatan Evaluasi" in evaluation_section.text
-    evaluation_notes = evaluation_section.find_element(By.CSS_SELECTOR, "[data-evaluation-notes]")
-    assert evaluation_notes.is_displayed() and evaluation_notes.text.strip() != ""
+    assert evaluation_section.find_element(By.CSS_SELECTOR, "[data-evaluation-notes]").text.strip() == EVALUATION
 
-    feedback_section = visible(driver, 'section[aria-labelledby="section-feedback-heading"]')
+    feedback_section = visible(browser, 'section[aria-labelledby="section-feedback-heading"]')
     assert "Feedback Assessor" in feedback_section.text
-    feedback_text = feedback_section.find_element(By.CSS_SELECTOR, "[data-feedback]")
-    assert feedback_text.is_displayed() and feedback_text.text.strip() != ""
+    assert feedback_section.find_element(By.CSS_SELECTOR, "[data-feedback]").text.strip() == FEEDBACK
 
     # Step 3: Periksa bagian rekomendasi karier.
     # Expected Result: Sistem menampilkan rekomendasi karier yang diberikan Assessor.
-    recommendation_section = visible(driver, 'section[aria-labelledby="section-recommendation-heading"]')
+    recommendation_section = visible(browser, 'section[aria-labelledby="section-recommendation-heading"]')
     assert "Rekomendasi Karier" in recommendation_section.text
     assert not recommendation_section.find_element(By.CSS_SELECTOR, "[data-rec-empty]").is_displayed()
-
-    has_category = recommendation_section.find_element(By.CSS_SELECTOR, "[data-rec-category-wrap]").is_displayed()
-    has_profession = recommendation_section.find_element(By.CSS_SELECTOR, "[data-rec-profession-wrap]").is_displayed()
-    has_notes = recommendation_section.find_element(By.CSS_SELECTOR, "[data-rec-notes-wrap]").is_displayed()
-    assert has_category or has_profession or has_notes
+    assert recommendation_section.find_element(By.CSS_SELECTOR, "[data-rec-category]").text.strip() == RECOMMENDED_CATEGORY
+    assert recommendation_section.find_element(By.CSS_SELECTOR, "[data-rec-profession]").text.strip() == RECOMMENDED_PROFESSION
+    assert recommendation_section.find_element(By.CSS_SELECTOR, "[data-rec-notes]").text.strip() == RECOMMENDATION
 
 
 # Scenario ID: SC-10-04 – Filter Hasil Published
 # Test Case ID: TC-ASS-004 – Hanya menampilkan hasil evaluasi berstatus Published (AC-04)
 # Type: Positive
 # Test Case: Memastikan daftar monitoring hanya menampilkan hasil evaluasi yang telah berstatus Published.
-# Pre Condition: Admin sudah login dan berada pada halaman Monitoring Assessment. Tersedia data evaluasi dengan status Published.
-def test_tc_ass_004_hanya_menampilkan_hasil_evaluasi_published(admin):
-    driver, _ = admin
+# Pre Condition: Admin sudah login dan berada pada halaman Monitoring Assessment. Tersedia data Published dan non-Published di database sementara.
+def test_tc_ass_004_hanya_menampilkan_hasil_evaluasi_published(application, mixed_assessments, browser):
+    login_as(browser, application, ADMIN_EMAIL)
 
     # Step 1: Buka halaman Monitoring Assessment.
     # Expected Result: Halaman daftar hasil evaluasi ditampilkan.
-    open_monitoring_via_sidebar(driver)
-    assert visible(driver, "h1").text.strip() == "Monitoring Hasil Career Assessment"
-    assert visible(driver, "[data-results]").is_displayed()
+    open_monitoring_via_sidebar(browser)
+    assert visible(browser, "h1").text.strip() == "Monitoring Hasil Career Assessment"
+    assert visible(browser, "[data-results]").is_displayed()
 
     # Step 2: Amati data dan status hasil evaluasi pada daftar monitoring.
     # Expected Result: Daftar hanya menampilkan hasil evaluasi berstatus Published.
-    rows = driver.find_elements(By.CSS_SELECTOR, "tbody[data-rows] tr")
-    assert len(rows) >= 1, "Tidak ada data hasil evaluasi berstatus Published pada daftar monitoring."
-    for row in rows:
-        status_badge = row.find_element(By.CSS_SELECTOR, "[data-status]")
-        assert status_badge.text.strip() == "Published"
-        assert "profession-status--published" in (status_badge.get_attribute("class") or "")
+    rows = browser.find_elements(By.CSS_SELECTOR, "tbody[data-rows] tr")
+    assert len(rows) == 1
+    assert rows[0].find_element(By.CSS_SELECTOR, "[data-student-name]").text.strip() == PUBLISHED_STUDENT_NAME
+    assert rows[0].find_element(By.CSS_SELECTOR, "[data-student-email]").text.strip() == PUBLISHED_STUDENT_EMAIL
+    status_badge = rows[0].find_element(By.CSS_SELECTOR, "[data-status]")
+    assert status_badge.text.strip() == "Published"
+    assert "profession-status--published" in (status_badge.get_attribute("class") or "")
 
     # Step 3: Pastikan hasil evaluasi yang belum dipublikasikan tidak muncul pada daftar.
-    # Expected Result: Hasil evaluasi yang belum berstatus Published tidak ditampilkan.
-    table_text = visible(driver, "table.admin-results-table tbody").text
+    # Expected Result: Data berstatus DRAFT, UNDER_REVIEW, dan REVISION_REQUIRED tidak ditampilkan.
+    table_text = visible(browser, "table.admin-results-table tbody").text
     for forbidden_status in NON_PUBLISHED_LABELS:
         assert forbidden_status not in table_text
 
-    api_payload = driver.execute_async_script(
+    for name, email in (DRAFT_STUDENT, UNDER_REVIEW_STUDENT, REVISION_STUDENT):
+        assert name not in table_text
+        assert email not in table_text
+
+    api_payload = browser.execute_async_script(
         """
         const done = arguments[arguments.length - 1];
         fetch('/api/admin/assessment/results', {
@@ -412,12 +549,10 @@ def test_tc_ass_004_hanya_menampilkan_hasil_evaluasi_published(admin):
         """
     )
     assert api_payload.get("status") == 200
-    for item in api_payload["body"].get("data", []):
-        assert item.get("status") == "PUBLISHED"
-        assert item.get("published_at") is not None
-
-    if unpublished_email := os.getenv("UNPUBLISHED_STUDENT_EMAIL", "").strip():
-        assert unpublished_email not in table_text
+    items = api_payload["body"].get("data", [])
+    assert len(items) == 1
+    assert items[0].get("status") == "PUBLISHED"
+    assert items[0].get("student", {}).get("email") == PUBLISHED_STUDENT_EMAIL
 
 
 # Scenario ID: SC-10-05 – Hak Akses Read-Only
@@ -425,37 +560,37 @@ def test_tc_ass_004_hanya_menampilkan_hasil_evaluasi_published(admin):
 # Type: Negative
 # Test Case: Memastikan Admin hanya dapat melihat hasil evaluasi dan tidak dapat mengubah nilai, catatan, feedback, atau rekomendasi Assessor.
 # Pre Condition: Admin sudah login dan membuka halaman detail hasil evaluasi mahasiswa yang telah dipublikasikan.
-def test_tc_ass_005_detail_hasil_evaluasi_bersifat_read_only(admin):
-    driver, _ = admin
-    open_monitoring_via_sidebar(driver)
-    open_first_detail(driver)
+def test_tc_ass_005_detail_hasil_evaluasi_bersifat_read_only(application, published_assessment, browser):
+    login_as(browser, application, ADMIN_EMAIL)
+    open_monitoring_via_sidebar(browser)
+    open_first_detail(browser)
 
     # Step 1: Periksa bagian nilai assessment.
     # Expected Result: Nilai assessment ditampilkan tanpa kontrol untuk mengubah nilai.
-    assessment_section = visible(driver, 'section[aria-labelledby="section-assessment-heading"]')
-    assert assessment_section.find_element(By.CSS_SELECTOR, "[data-score]").text.strip() != ""
+    assessment_section = visible(browser, 'section[aria-labelledby="section-assessment-heading"]')
+    assert assessment_section.find_element(By.CSS_SELECTOR, "[data-score]").text.strip() == SCORE_TEXT
     assert_no_editable_controls(assessment_section)
 
     # Step 2: Periksa bagian catatan evaluasi dan feedback.
     # Expected Result: Catatan evaluasi dan feedback ditampilkan dalam bentuk baca-saja.
-    evaluation_section = visible(driver, 'section[aria-labelledby="section-evaluation-heading"]')
-    feedback_section = visible(driver, 'section[aria-labelledby="section-feedback-heading"]')
+    evaluation_section = visible(browser, 'section[aria-labelledby="section-evaluation-heading"]')
+    feedback_section = visible(browser, 'section[aria-labelledby="section-feedback-heading"]')
     assert_no_editable_controls(evaluation_section)
     assert_no_editable_controls(feedback_section)
 
     # Step 3: Periksa bagian rekomendasi karier dan seluruh kontrol pada halaman.
     # Expected Result: Tidak tersedia tombol atau field untuk mengubah hasil evaluasi maupun rekomendasi Assessor.
-    recommendation_section = visible(driver, 'section[aria-labelledby="section-recommendation-heading"]')
+    recommendation_section = visible(browser, 'section[aria-labelledby="section-recommendation-heading"]')
     assert_no_editable_controls(recommendation_section)
 
-    detail_container = visible(driver, "[data-detail]")
+    detail_container = visible(browser, "[data-detail]")
     assert_no_editable_controls(detail_container)
 
     detail_text = detail_container.text
     for forbidden_action in ("Ubah Nilai", "Edit Evaluasi", "Simpan Perubahan", "Publikasikan Ulang"):
         assert forbidden_action not in detail_text
 
-    assert visible(driver, ".admin-result-footer-actions a").text.strip() == "Kembali ke Monitoring Assessment"
+    assert visible(browser, ".admin-result-footer-actions a").text.strip() == "Kembali ke Monitoring Assessment"
 
 
 # Scenario ID: SC-10-06 – Pembatasan Hak Akses Monitoring
@@ -463,10 +598,10 @@ def test_tc_ass_005_detail_hasil_evaluasi_bersifat_read_only(admin):
 # Type: Negative
 # Test Case: Memastikan halaman Monitoring Hasil Career Assessment hanya dapat diakses oleh pengguna dengan kewenangan Admin.
 # Pre Condition: Tersedia akun pengguna non-Admin (Assessor) pada database seeder.
-def test_tc_ass_006_membatasi_akses_halaman_monitoring_untuk_admin(browser):
+def test_tc_ass_006_membatasi_akses_halaman_monitoring_untuk_admin(application, browser):
     # Step 1: Login menggunakan akun non-Admin (Assessor).
     # Expected Result: Pengguna berhasil masuk menggunakan akun non-Admin.
-    url = login(browser, "ASSESSOR", reuse_session=False)
+    url = login_as(browser, application, ASSESSOR_EMAIL)
     assert browser.current_url == url + "/home"
 
     # Step 2: Periksa menu navigasi yang tersedia pada akun tersebut.
